@@ -1,0 +1,6 @@
+{
+  "name": "حكايتنا — إلى أجمل حكاياتي",
+  "description": "ألبوم ذكريات ورسائل تفاعلية من قلب حكايتنا: صور مبعثرة على الطاولة، رسالة داخل ظرف، صفحات من دفتر حكايتنا، ورسالة من مستقبلنا.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
