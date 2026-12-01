@@ -21,16 +21,20 @@ export function LoveGate({ onAccept }: LoveGateProps) {
 
   const dodgeNoButton = () => {
     const arena = arenaRef.current;
-    const maxX = arena ? Math.min(130, Math.floor(arena.clientWidth * 0.34)) : 100;
-    const maxY = 95;
+    const maxX = arena ? Math.min(135, Math.floor(arena.clientWidth * 0.34)) : 105;
+    const minY = 54;
+    const maxY = 105;
 
+    // Pick a zone above or below the Yes button so "لا" never hides behind "أه، بحبك"
+    const goUp = Math.random() > 0.45;
     let nextX = (Math.random() * 2 - 1) * maxX;
-    let nextY = (Math.random() * 2 - 1) * maxY;
+    let nextY = goUp
+      ? -(minY + Math.random() * (maxY - minY))
+      : minY + Math.random() * (maxY - minY);
 
-    // Ensure a noticeable jump from the previous position
-    if (Math.hypot(nextX - noOffset.x, nextY - noOffset.y) < 65) {
-      nextX = noOffset.x > 0 ? -maxX * 0.8 : maxX * 0.8;
-      nextY = noOffset.y > 0 ? -maxY * 0.75 : maxY * 0.75;
+    if (Math.hypot(nextX - noOffset.x, nextY - noOffset.y) < 70) {
+      nextX = noOffset.x > 0 ? -maxX * 0.75 : maxX * 0.75;
+      nextY = noOffset.y > 0 ? -maxY * 0.85 : maxY * 0.85;
     }
 
     setNoOffset({ x: Math.round(nextX), y: Math.round(nextY) });
@@ -38,7 +42,7 @@ export function LoveGate({ onAccept }: LoveGateProps) {
   };
 
   const hintText = PLAYFUL_HINTS[Math.min(attempts, PLAYFUL_HINTS.length - 1)];
-  const yesScale = Math.min(1.22, 1 + attempts * 0.045);
+  const yesScale = Math.min(1.14, 1 + attempts * 0.035);
 
   return (
     <motion.div
@@ -62,23 +66,23 @@ export function LoveGate({ onAccept }: LoveGateProps) {
           <Heart className="w-7 h-7 text-aged-gold fill-aged-gold/30" aria-hidden="true" />
         </div>
 
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-4">
           <span
             dir="ltr"
             className="font-editorial text-editorial-eyebrow uppercase text-aged-gold tracking-[0.24em]"
           >
             {COUPLE_CONFIG.groomNameEn} &amp; {COUPLE_CONFIG.brideNameEn}
           </span>
-          <h1 className="font-display text-4xl sm:text-5xl text-antique-cream">
+          <h1 className="font-display text-4xl sm:text-5xl leading-[1.4] text-antique-cream pt-1">
             بتحبيني؟
           </h1>
-          <p className="font-handwritten text-xl text-warm-parchment/85 min-h-[30px]">
+          <p className="font-handwritten text-xl text-warm-parchment/85 min-h-[32px] leading-relaxed">
             {hintText}
           </p>
         </div>
 
         {/* Interactive Buttons Arena */}
-        <div className="relative w-full min-h-[140px] flex items-center justify-center gap-5 pt-2">
+        <div className="relative w-full min-h-[160px] flex items-center justify-center gap-6 pt-2">
           {/* Fixed "Yes / بحبك" Button */}
           <motion.button
             type="button"
