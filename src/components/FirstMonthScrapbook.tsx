@@ -119,11 +119,11 @@ export function FirstMonthScrapbook() {
       {/* Center B&W Polaroid + Overlapping Red Script */}
       <main className="relative z-20 flex-1 flex flex-col items-center justify-center py-6 max-w-md w-full preserve-3d">
         <div className="relative flex flex-col items-center preserve-3d">
-          {/* Overlapping Red Ink Script */}
+          {/* Overlapping Red Ink Script on the physical left */}
           <div
             ref={scriptRef}
             dir="ltr"
-            className="relative z-30 self-start -mb-6 sm:-mb-8 -ms-4 sm:-ms-8 pointer-events-none select-none"
+            className="relative z-30 mr-auto -ml-6 sm:-ml-12 -mb-6 sm:-mb-8 pointer-events-none select-none"
           >
             <span className="font-script text-5xl sm:text-6xl text-[#8B1E2B] drop-shadow-[0_2px_6px_rgba(246,240,228,0.9)]">
               {COUPLE_CONFIG.firstMonthScriptOverlay}
