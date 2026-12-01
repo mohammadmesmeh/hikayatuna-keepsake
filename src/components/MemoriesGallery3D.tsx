@@ -90,13 +90,13 @@ export function MemoriesGallery3D() {
       <section
         id="scene-memories"
         ref={sectionRef}
-        className="relative min-h-screen w-full overflow-hidden bg-warm-chocolate/55 flex flex-col justify-between py-10 sm:py-12"
+        className="relative min-h-screen w-full overflow-hidden bg-warm-chocolate/55 flex flex-col justify-between py-6 sm:py-8"
       >
         {/* Atmospheric Lighting */}
         <div className="absolute inset-0 bg-gradient-to-b from-espresso-brown/55 via-warm-chocolate/30 to-espresso-brown/60 pointer-events-none" />
 
         {/* Section Header */}
-        <header className="relative z-10 text-center px-6 flex flex-col items-center gap-1.5">
+        <header className="relative z-20 text-center px-6 mb-6 sm:mb-8 flex flex-col items-center gap-1.5">
           <span
             dir="ltr"
             className="font-editorial text-editorial-eyebrow uppercase text-aged-gold tracking-[0.24em]"
@@ -136,7 +136,7 @@ export function MemoriesGallery3D() {
                 aria-label={`${memory.title} — اضغطي لتكبير الذكرى`}
                 className="preserve-3d shrink-0 w-64 sm:w-72 bg-warm-parchment p-2.5 pb-6 rounded-sm border border-light-outline-variant shadow-[0_28px_65px_rgba(10,5,3,0.65)] cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aged-gold"
               >
-                <div className="relative w-full h-64 sm:h-72 overflow-hidden rounded-xs bg-espresso-brown">
+                <div className="relative w-full h-56 sm:h-64 overflow-hidden rounded-xs bg-espresso-brown">
                   <JournalImage
                     src={memory.src}
                     alt={memory.alt}
