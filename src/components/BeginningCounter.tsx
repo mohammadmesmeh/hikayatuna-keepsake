@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { motion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { COUPLE_CONFIG } from '../data/journalData';
 
@@ -112,12 +113,37 @@ export function BeginningCounter() {
       {/* Soft warm radial glow */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(246,240,228,0.95)_0%,rgba(229,218,197,0.75)_70%,rgba(216,201,175,0.85)_100%)] pointer-events-none" />
 
-      {/* Subtle Floating Hearts */}
+      {/* Animated Floating Hearts in the background */}
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
-        <Heart className="absolute top-16 left-[12%] w-4 h-4 text-muted-burgundy/20 fill-muted-burgundy/15 -rotate-12" />
-        <Heart className="absolute top-28 right-[15%] w-3.5 h-3.5 text-dusty-terracotta/25 fill-dusty-terracotta/20 rotate-12" />
-        <Heart className="absolute bottom-20 left-[18%] w-5 h-5 text-muted-burgundy/20 fill-muted-burgundy/15 rotate-6" />
-        <Heart className="absolute bottom-14 right-[20%] w-4 h-4 text-aged-gold/35 fill-aged-gold/25 -rotate-12" />
+        {[
+          { pos: 'top-16 left-[12%]', size: 'w-4 h-4', color: 'text-muted-burgundy/30 fill-muted-burgundy/20', dx: 14, dy: -22, rot: 14, dur: 6.5, delay: 0 },
+          { pos: 'top-28 right-[15%]', size: 'w-3.5 h-3.5', color: 'text-dusty-terracotta/35 fill-dusty-terracotta/25', dx: -16, dy: -18, rot: -16, dur: 7.5, delay: 0.8 },
+          { pos: 'bottom-20 left-[18%]', size: 'w-5 h-5', color: 'text-muted-burgundy/30 fill-muted-burgundy/20', dx: 18, dy: -26, rot: 12, dur: 8.2, delay: 1.4 },
+          { pos: 'bottom-14 right-[20%]', size: 'w-4 h-4', color: 'text-aged-gold/45 fill-aged-gold/30', dx: -12, dy: -20, rot: -12, dur: 6.8, delay: 0.4 },
+          { pos: 'top-[45%] left-[8%]', size: 'w-6 h-6', color: 'text-muted-burgundy/20 fill-muted-burgundy/15', dx: 12, dy: -28, rot: 18, dur: 9.0, delay: 1.9 },
+          { pos: 'top-[52%] right-[9%]', size: 'w-5 h-5', color: 'text-dusty-terracotta/25 fill-dusty-terracotta/15', dx: -14, dy: -24, rot: -15, dur: 8.6, delay: 1.1 },
+          { pos: 'top-20 left-[42%]', size: 'w-3 h-3', color: 'text-muted-burgundy/25 fill-muted-burgundy/20', dx: 10, dy: -16, rot: 10, dur: 5.8, delay: 0.6 },
+        ].map((h, i) => (
+          <motion.div
+            key={i}
+            animate={{
+              x: [0, h.dx, -h.dx * 0.5, 0],
+              y: [0, h.dy, h.dy * 0.35, 0],
+              rotate: [-6, h.rot, -8, -6],
+              scale: [1, 1.18, 0.94, 1],
+              opacity: [0.6, 1, 0.7, 0.6],
+            }}
+            transition={{
+              duration: h.dur,
+              delay: h.delay,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+            className={`absolute ${h.pos}`}
+          >
+            <Heart className={`${h.size} ${h.color}`} />
+          </motion.div>
+        ))}
       </div>
 
       <div className="relative z-10 max-w-xl mx-auto flex flex-col items-center gap-8 text-center preserve-3d">
