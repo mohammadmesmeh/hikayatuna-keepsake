@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { GoldenDustCanvas } from './components/GoldenDustCanvas';
 import { ClickLoveBurst } from './components/ClickLoveBurst';
+import { LoveGate } from './components/LoveGate';
 import { OpeningTunnel } from './components/OpeningTunnel';
 import { FirstMonthScrapbook } from './components/FirstMonthScrapbook';
 import { MemoriesGallery3D } from './components/MemoriesGallery3D';
@@ -16,10 +18,13 @@ import { FutureOutro } from './components/FutureOutro';
 gsap.registerPlugin(ScrollTrigger);
 
 export default function App() {
+  const [hasEntered, setHasEntered] = useState(false);
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!hasEntered) return;
+
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
@@ -64,7 +69,7 @@ export default function App() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [hasEntered]);
 
   const handleBackToTop = () => {
     if (lenisRef.current) {
@@ -89,31 +94,44 @@ export default function App() {
       <div aria-hidden="true" className="art-grain fixed inset-0 pointer-events-none z-[2]" />
       <ClickLoveBurst />
 
-      <main className="relative z-10 w-full">
-        {/* 01 · Z-Axis Depth Tunnel */}
-        <OpeningTunnel />
+      <AnimatePresence>
+        {!hasEntered && (
+          <LoveGate
+            onAccept={() => {
+              setHasEntered(true);
+              window.setTimeout(() => ScrollTrigger.refresh(), 120);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
-        {/* 02 · Editorial "Our First Month" B&W Polaroid + Red Ink */}
-        <FirstMonthScrapbook />
+      {hasEntered && (
+        <main className="relative z-10 w-full">
+          {/* 01 · Z-Axis Depth Tunnel */}
+          <OpeningTunnel />
 
-        {/* 03 · X-Axis Horizontal Gallery + 3D Flipping Polaroids */}
-        <MemoriesGallery3D />
+          {/* 02 · Editorial "Our First Month" B&W Polaroid + Red Ink */}
+          <FirstMonthScrapbook />
 
-        {/* 04 · B&W Backdrop + Torn Spiral Notebook + Taped Polaroid */}
-        <TornNoteCollage />
+          {/* 03 · X-Axis Horizontal Gallery + 3D Flipping Polaroids */}
+          <MemoriesGallery3D />
 
-        {/* 05 · 3D Wax-Seal Envelope + Ruled Notebook Letter */}
-        <Envelope3D />
+          {/* 04 · B&W Backdrop + Torn Spiral Notebook + Taped Polaroid */}
+          <TornNoteCollage />
 
-        {/* 06 · Deep Burgundy Editorial + Tilted 3D Photo-Booth Strip */}
-        <BurgundyPhotoStrip />
+          {/* 05 · 3D Wax-Seal Envelope + Ruled Notebook Letter */}
+          <Envelope3D />
 
-        {/* 07 · Full-Screen Live "Our Beginning" Counter */}
-        <BeginningCounter />
+          {/* 06 · Deep Burgundy Editorial + Tilted 3D Photo-Booth Strip */}
+          <BurgundyPhotoStrip />
 
-        {/* 08 · Future Note & Audio */}
-        <FutureOutro onBackToTop={handleBackToTop} />
-      </main>
+          {/* 07 · Full-Screen Live "Our Beginning" Counter */}
+          <BeginningCounter />
+
+          {/* 08 · Future Note & Audio */}
+          <FutureOutro onBackToTop={handleBackToTop} />
+        </main>
+      )}
     </div>
   );
 }
