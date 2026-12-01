@@ -3,6 +3,7 @@ import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { GoldenDustCanvas } from './components/GoldenDustCanvas';
+import { ClickLoveBurst } from './components/ClickLoveBurst';
 import { OpeningTunnel } from './components/OpeningTunnel';
 import { FirstMonthScrapbook } from './components/FirstMonthScrapbook';
 import { MemoriesGallery3D } from './components/MemoriesGallery3D';
@@ -86,6 +87,7 @@ export default function App() {
       {/* Sparkling red hearts strictly in the background + organic grain */}
       <GoldenDustCanvas />
       <div aria-hidden="true" className="art-grain fixed inset-0 pointer-events-none z-[2]" />
+      <ClickLoveBurst />
 
       <main className="relative z-10 w-full">
         {/* 01 · Z-Axis Depth Tunnel */}
