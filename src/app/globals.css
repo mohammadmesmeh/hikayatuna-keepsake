@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-espresso-brown: #1E1410;
+  --color-warm-chocolate: #322119;
+  --color-muted-burgundy: #5C242B;
+  --color-on-muted-burgundy: #F6F0E4;
+  --color-dusty-terracotta: #A35D4B;
+  --color-on-dusty-terracotta: #F8F4EA;
+  --color-warm-parchment: #EFE6D5;
+  --color-antique-cream: #F6F0E4;
+  --color-aged-gold: #B49664;
+  --color-on-aged-gold: #1E1410;
+
+  --color-light-primary: #5C242B;
+  --color-light-on-primary: #F6F0E4;
+  --color-light-primary-container: #EFE6D5;
+  --color-light-on-primary-container: #1E1410;
+  --color-light-secondary: #A35D4B;
+  --color-light-on-secondary: #F8F4EA;
+  --color-light-surface: #F6F0E4;
+  --color-light-surface-container-low: #EFE6D5;
+  --color-light-surface-container: #E5DAC5;
+  --color-light-surface-container-high: #D8C9AF;
+  --color-light-on-surface: #1E1410;
+  --color-light-on-surface-variant: #4A352C;
+  --color-light-outline: #7D5F50;
+  --color-light-outline-variant: #C9B9A2;
+
+  --color-dark-primary: #B49664;
+  --color-dark-on-primary: #1E1410;
+  --color-dark-primary-container: #322119;
+  --color-dark-on-primary-container: #F6F0E4;
+  --color-dark-secondary: #A35D4B;
+  --color-dark-on-secondary: #F8F4EA;
+  --color-dark-surface: #1E1410;
+  --color-dark-surface-container-low: #261914;
+  --color-dark-surface-container: #322119;
+  --color-dark-surface-container-high: #422C22;
+  --color-dark-on-surface: #F6F0E4;
+  --color-dark-on-surface-variant: #D9C7B8;
+  --color-dark-outline: #7D5F50;
+  --color-dark-outline-variant: #4B362D;
+
+  --font-display: var(--font-rakkas), serif;
+  --font-headline: var(--font-rakkas), serif;
+  --font-handwritten: var(--font-aref-ruqaa), serif;
+  --font-editorial: var(--font-cormorant-garamond), serif;
+  --font-editorial-display: var(--font-playfair-display), serif;
+  --font-script: var(--font-caveat), cursive;
+  --font-typewriter: var(--font-courier-prime), monospace;
+  --font-body: var(--font-amiri), serif;
+  --font-label: var(--font-aref-ruqaa), serif;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 48px;
+  --spacing-page-margin: 24px;
+}
+
+html {
+  background-color: #140d0a;
+  scroll-behavior: auto;
+}
+
+/* Custom Typographic Scale */
+.text-display-lg-mobile {
+  font-size: 32px;
+  line-height: 44px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-headline-lg-mobile {
+  font-size: 28px;
+  line-height: 38px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-headline-md {
+  font-size: 24px;
+  line-height: 36px;
+  letter-spacing: 0px;
+  font-weight: 700;
+}
+.text-handwritten-md {
+  font-size: 19px;
+  line-height: 30px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-editorial-serif {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: 0.5px;
+  font-weight: 500;
+}
+.text-editorial-eyebrow {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 2.5px;
+  font-weight: 600;
+}
+.text-body-lg {
+  font-size: 19px;
+  line-height: 32px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-body-md {
+  font-size: 17px;
+  line-height: 28px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-body-sm {
+  font-size: 15px;
+  line-height: 24px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-label-lg {
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0px;
+  font-weight: 700;
+}
+.text-label-sm {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+
+/* 3D Helpers */
+.perspective-1200 {
+  perspective: 1200px;
+}
+.perspective-1600 {
+  perspective: 1600px;
+}
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Subtle organic film/paper grain overlay */
+.art-grain {
+  background-image: radial-gradient(rgba(246, 240, 228, 0.04) 1px, transparent 0),
+    radial-gradient(rgba(180, 150, 100, 0.03) 1px, transparent 0);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+/* Paper deckle / lined stationery feel */
+.paper-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    rgba(125, 95, 80, 0.14) 32px
+  );
+}
+
+/* Realistic RTL ruled notebook page (32px line rhythm) */
+.notebook-paper {
+  background-color: #fbf6eb;
+  background-image:
+    linear-gradient(
+      to left,
+      transparent 48px,
+      rgba(163, 72, 82, 0.38) 48px,
+      rgba(163, 72, 82, 0.38) 50px,
+      transparent 50px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(125, 115, 140, 0.22) 31px,
+      rgba(125, 115, 140, 0.22) 32px
+    );
+  background-position: 0 0;
+}
+
+/* Gentle scroll cue bounce */
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(8px);
+    opacity: 1;
+  }
+}
+.animate-float-slow {
+  animation: floatSlow 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow {
+    animation: none;
+  }
+}
