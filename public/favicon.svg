@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hikayatuna">
+  <rect width="64" height="64" rx="14" fill="#1E1410" />
+  <circle cx="32" cy="32" r="21" fill="#5C242B" stroke="#B49664" stroke-width="2" />
+  <path
+    d="M32 46s-12-7.7-12-16.2A7.1 7.1 0 0 1 32 25a7.1 7.1 0 0 1 12 4.8C44 38.3 32 46 32 46Z"
+    fill="#B49664"
+  />
+</svg>

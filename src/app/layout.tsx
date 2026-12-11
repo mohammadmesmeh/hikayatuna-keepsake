@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(env.appUrl),
   title: DEFAULT_WEBSITE_DATA.metadata.title,
   description: DEFAULT_WEBSITE_DATA.metadata.description,
+  icons: {
+    icon: '/favicon.svg',
+  },
   openGraph: {
     title: DEFAULT_WEBSITE_DATA.metadata.title,
     description: DEFAULT_WEBSITE_DATA.metadata.description,

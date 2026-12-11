@@ -1,13 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { X, ZoomIn } from 'lucide-react';
 import { JournalImage } from '@/components/ui/JournalImage';
+import { createScrollScene, gsap } from '@/lib/motion';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type { MemoriesSectionData, MemoryItem } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface MemoriesGalleryVerticalProps {
   id: string;
@@ -17,17 +15,39 @@ interface MemoriesGalleryVerticalProps {
 export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const rowRefs = useRef<(HTMLElement | null)[]>([]);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
   const [activeModal, setActiveModal] = useState<MemoryItem | null>(null);
+
+  useBodyScrollLock(Boolean(activeModal));
 
   const validMemories = useMemo(
     () => data.items.filter((item) => Boolean(item.id && item.media?.src)),
     [data.items],
   );
 
+  const openModal = (memory: MemoryItem, triggerEl: HTMLElement) => {
+    lastTriggerRef.current = triggerEl;
+    setActiveModal(memory);
+  };
+
+  const closeModal = () => {
+    setActiveModal(null);
+    window.requestAnimationFrame(() => {
+      lastTriggerRef.current?.focus();
+    });
+  };
+
   useEffect(() => {
     if (!activeModal) return;
+    closeButtonRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveModal(null);
+      if (e.key === 'Escape') {
+        setActiveModal(null);
+        window.requestAnimationFrame(() => {
+          lastTriggerRef.current?.focus();
+        });
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -37,10 +57,7 @@ export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalPro
     const section = sectionRef.current;
     if (!section || validMemories.length === 0) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       rowRefs.current.forEach((row) => {
         if (!row) return;
         gsap.from(row, {
@@ -55,9 +72,7 @@ export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalPro
           },
         });
       });
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, [validMemories.length]);
 
   if (validMemories.length === 0) {
@@ -117,7 +132,7 @@ export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalPro
                   >
                     <button
                       type="button"
-                      onClick={() => setActiveModal(memory)}
+                      onClick={(e) => openModal(memory, e.currentTarget)}
                       aria-label={`${memory.title || memory.media.alt} — اضغطي لتكبير الذكرى`}
                       className={`group relative w-full max-w-xs sm:max-w-sm bg-warm-parchment p-3 pb-8 rounded-sm border border-light-outline-variant shadow-[0_24px_60px_rgba(10,5,3,0.55)] cursor-pointer transition-transform duration-300 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aged-gold ${tiltClass}`}
                     >
@@ -205,7 +220,7 @@ export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalPro
           role="dialog"
           aria-modal="true"
           aria-label={activeModal.title || activeModal.media.alt}
-          onClick={() => setActiveModal(null)}
+          onClick={closeModal}
           className="fixed inset-0 z-50 bg-espresso-brown/85 backdrop-blur-md flex items-center justify-center p-5"
         >
           <div
@@ -213,8 +228,9 @@ export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalPro
             className="relative w-full max-w-sm bg-warm-parchment text-espresso-brown p-3 pb-6 rounded-sm border border-aged-gold/60 shadow-[0_32px_90px_rgba(0,0,0,0.8)]"
           >
             <button
+              ref={closeButtonRef}
               type="button"
-              onClick={() => setActiveModal(null)}
+              onClick={closeModal}
               aria-label="إغلاق الصورة"
               className="absolute -top-3 -left-3 z-10 w-10 h-10 rounded-full bg-muted-burgundy text-antique-cream border border-aged-gold/60 flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 transition-transform"
             >

@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { JournalImage } from '@/components/ui/JournalImage';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { CoupleProfile, FirstMonthSectionData } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface FirstMonthScrapbookProps {
   id: string;
@@ -25,10 +22,7 @@ export function FirstMonthScrapbook({ id, couple, data }: FirstMonthScrapbookPro
     const section = sectionRef.current;
     if (!section) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.from(stampRef.current, {
         y: -30,
         opacity: 0,
@@ -95,9 +89,7 @@ export function FirstMonthScrapbook({ id, couple, data }: FirstMonthScrapbookPro
           toggleActions: 'play none none reverse',
         },
       });
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, []);
 
   return (
