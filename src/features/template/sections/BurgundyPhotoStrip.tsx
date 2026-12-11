@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { JournalImage } from '@/components/ui/JournalImage';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { CoupleProfile, PhotoStripSectionData } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface BurgundyPhotoStripProps {
   id: string;
@@ -23,10 +20,7 @@ export function BurgundyPhotoStrip({ id, couple, data }: BurgundyPhotoStripProps
     const section = sectionRef.current;
     if (!section) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.from(textColRef.current, {
         y: 36,
         opacity: 0,
@@ -61,9 +55,7 @@ export function BurgundyPhotoStrip({ id, couple, data }: BurgundyPhotoStripProps
           },
         },
       );
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, []);
 
   return (

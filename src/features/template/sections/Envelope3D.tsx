@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Heart } from 'lucide-react';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { CoupleProfile, EnvelopeSectionData } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface Envelope3DProps {
   id: string;
@@ -21,16 +18,14 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
   const sealRef = useRef<HTMLButtonElement | null>(null);
   const letterRef = useRef<HTMLElement | null>(null);
   const envelopeShellRef = useRef<HTMLDivElement | null>(null);
+  const timelineRef = useRef<ReturnType<typeof gsap.timeline> | null>(null);
   const [isOpened, setIsOpened] = useState(false);
 
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.from(stageRef.current, {
         y: 45,
         scale: 0.94,
@@ -43,16 +38,23 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
           toggleActions: 'play none none reverse',
         },
       });
-    }, section);
+    });
+  }, []);
 
-    return () => ctx.revert();
+  useEffect(() => {
+    return () => {
+      timelineRef.current?.kill();
+      timelineRef.current = null;
+    };
   }, []);
 
   const handleOpen = () => {
     if (isOpened) return;
     setIsOpened(true);
 
+    timelineRef.current?.kill();
     const tl = gsap.timeline();
+    timelineRef.current = tl;
     tl.to(sealRef.current, {
       scale: 1.35,
       opacity: 0,
@@ -103,8 +105,11 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
   const handleClose = () => {
     if (!isOpened) return;
     setIsOpened(false);
+    sealRef.current?.focus();
 
+    timelineRef.current?.kill();
     const tl = gsap.timeline();
+    timelineRef.current = tl;
     tl.to(letterRef.current, {
       y: 110,
       scale: 0.85,
@@ -262,6 +267,7 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
               <button
                 type="button"
                 onClick={handleClose}
+                tabIndex={isOpened ? 0 : -1}
                 className="font-label text-label-sm text-muted-burgundy underline underline-offset-4 cursor-pointer hover:opacity-80"
               >
                 {data.foldButtonLabel}

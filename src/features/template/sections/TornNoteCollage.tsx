@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { JournalImage } from '@/components/ui/JournalImage';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { TornNoteSectionData } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface TornNoteCollageProps {
   id: string;
@@ -23,10 +20,7 @@ export function TornNoteCollage({ id, data }: TornNoteCollageProps) {
     const section = sectionRef.current;
     if (!section) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.fromTo(
         bgRef.current,
         { scale: 1.16, y: -35 },
@@ -76,9 +70,7 @@ export function TornNoteCollage({ id, data }: TornNoteCollageProps) {
           },
         },
       );
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, []);
 
   return (

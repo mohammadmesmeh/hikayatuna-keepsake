@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { GoldenDustCanvas } from '@/components/ui/GoldenDustCanvas';
-import { ClickLoveBurst } from '@/components/ui/ClickLoveBurst';
+import { gsap, prefersReducedMotion, ScrollTrigger } from '@/lib/motion';
 import { LoveGate } from '../sections/LoveGate';
 import { PasswordGate } from '../sections/PasswordGate';
 import { RomanticIntroScreen } from '../sections/RomanticIntroScreen';
@@ -20,7 +18,15 @@ import { BurgundyPhotoStrip } from '../sections/BurgundyPhotoStrip';
 import { FutureOutro } from '../sections/FutureOutro';
 import type { WebsiteTemplateData } from '../types/template.types';
 
-gsap.registerPlugin(ScrollTrigger);
+const GoldenDustCanvas = dynamic(
+  () => import('@/components/ui/GoldenDustCanvas').then((mod) => mod.GoldenDustCanvas),
+  { ssr: false },
+);
+
+const ClickLoveBurst = dynamic(
+  () => import('@/components/ui/ClickLoveBurst').then((mod) => mod.ClickLoveBurst),
+  { ssr: false },
+);
 
 type VisitorStep = 'love-question' | 'password' | 'intro' | 'main';
 
@@ -38,9 +44,9 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
   useEffect(() => {
     if (!isMainVisible) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReducedMotion()) return;
 
+    let mounted = true;
     const lenis = new Lenis({
       duration: 1.25,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -70,12 +76,17 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
       });
     }
 
-    const refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 250);
+    const refreshTimer = window.setTimeout(() => {
+      if (mounted) ScrollTrigger.refresh();
+    }, 250);
     if (document.fonts?.ready) {
-      void document.fonts.ready.then(() => ScrollTrigger.refresh());
+      void document.fonts.ready.then(() => {
+        if (mounted) ScrollTrigger.refresh();
+      });
     }
 
     return () => {
+      mounted = false;
       window.clearTimeout(refreshTimer);
       gsap.ticker.remove(tick);
       lenis.destroy();

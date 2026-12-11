@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { JournalImage } from '@/components/ui/JournalImage';
 import { useDaysTogether } from '@/features/dates/hooks/useDaysTogether';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { CoupleProfile, OpeningSectionData } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface OpeningTunnelProps {
   id: string;
@@ -31,10 +28,7 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
     const stage = stageRef.current;
     if (!section || !stage) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.from(heroTextRef.current, {
         y: 28,
         opacity: 0,
@@ -100,9 +94,7 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
           },
           0.12,
         );
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, []);
 
   return (
@@ -142,6 +134,7 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
               src={data.leftFrame.src}
               alt={data.leftFrame.alt}
               className="object-cover"
+              decorative
               priority
             />
           </div>
@@ -157,6 +150,7 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
               src={data.rightFrame.src}
               alt={data.rightFrame.alt}
               className="object-cover"
+              decorative
             />
           </div>
         </div>
@@ -171,6 +165,7 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
               src={data.centerFrame.src}
               alt={data.centerFrame.alt}
               className="object-cover"
+              decorative
             />
           </div>
         </div>

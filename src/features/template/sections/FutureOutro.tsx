@@ -1,13 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Music, Pause, Play, RotateCcw } from 'lucide-react';
 import { useAudioPlayer } from '@/features/audio/hooks/useAudioPlayer';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { CoupleProfile, FutureSectionData } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface FutureOutroProps {
   id: string;
@@ -48,10 +45,7 @@ export function FutureOutro({ id, couple, data, onBackToTop }: FutureOutroProps)
     const section = sectionRef.current;
     if (!section) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.from([headerRef.current, cardRef.current, playerRef.current], {
         y: 44,
         opacity: 0,
@@ -65,9 +59,7 @@ export function FutureOutro({ id, couple, data, onBackToTop }: FutureOutroProps)
           toggleActions: 'play none none reverse',
         },
       });
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, []);
 
   return (
