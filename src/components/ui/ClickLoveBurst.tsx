@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { prefersReducedMotion } from '@/lib/motion';
 
 interface LoveTap {
   id: number;
@@ -14,10 +15,10 @@ interface LoveTap {
 export function ClickLoveBurst() {
   const [taps, setTaps] = useState<LoveTap[]>([]);
   const nextIdRef = useRef(0);
+  const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReducedMotion()) return;
 
     const handlePointerDown = (e: PointerEvent) => {
       const id = nextIdRef.current++;
@@ -26,13 +27,19 @@ export function ClickLoveBurst() {
 
       setTaps((prev) => [...prev.slice(-14), { id, x: e.clientX, y: e.clientY, tilt, driftX }]);
 
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
         setTaps((prev) => prev.filter((item) => item.id !== id));
+        timersRef.current = timersRef.current.filter((pending) => pending !== timer);
       }, 1150);
+      timersRef.current.push(timer);
     };
 
     window.addEventListener('pointerdown', handlePointerDown);
-    return () => window.removeEventListener('pointerdown', handlePointerDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      timersRef.current = [];
+    };
   }, []);
 
   return (
