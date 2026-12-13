@@ -1,7 +1,7 @@
 -- Hikayatuna Keepsake — Initial Single-Site Database Schema & RLS Policies
 -- Run this migration in Supabase SQL Editor or via Supabase CLI after connecting your project.
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 -- Shared updated_at trigger
 create or replace function public.set_updated_at()
@@ -47,6 +47,7 @@ create table if not exists public.site_settings (
   updated_at timestamptz not null default timezone('utc', now())
 );
 
+drop trigger if exists trg_site_settings_updated_at on public.site_settings;
 create trigger trg_site_settings_updated_at
   before update on public.site_settings
   for each row execute function public.set_updated_at();
@@ -90,7 +91,7 @@ create or replace function public.verify_site_password(attempt text)
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   stored_hash text;
@@ -123,6 +124,7 @@ create table if not exists public.website_sections (
 create index if not exists idx_website_sections_order
   on public.website_sections (sort_order asc);
 
+drop trigger if exists trg_website_sections_updated_at on public.website_sections;
 create trigger trg_website_sections_updated_at
   before update on public.website_sections
   for each row execute function public.set_updated_at();
@@ -146,6 +148,7 @@ create table if not exists public.memories (
 create index if not exists idx_memories_published_order
   on public.memories (is_published, sort_order asc);
 
+drop trigger if exists trg_memories_updated_at on public.memories;
 create trigger trg_memories_updated_at
   before update on public.memories
   for each row execute function public.set_updated_at();
@@ -172,6 +175,7 @@ create table if not exists public.audio_messages (
   updated_at timestamptz not null default timezone('utc', now())
 );
 
+drop trigger if exists trg_audio_messages_updated_at on public.audio_messages;
 create trigger trg_audio_messages_updated_at
   before update on public.audio_messages
   for each row execute function public.set_updated_at();
@@ -187,24 +191,28 @@ alter table public.memories enable row level security;
 alter table public.audio_messages enable row level security;
 
 -- site_settings is locked from direct anon SELECT (use public_site_settings view instead)
+drop policy if exists "Deny direct public read on site_settings" on public.site_settings;
 create policy "Deny direct public read on site_settings"
   on public.site_settings
   for select
   to anon
   using (false);
 
+drop policy if exists "Public read enabled website_sections" on public.website_sections;
 create policy "Public read enabled website_sections"
   on public.website_sections
   for select
   to anon, authenticated
   using (enabled = true);
 
+drop policy if exists "Public read published memories" on public.memories;
 create policy "Public read published memories"
   on public.memories
   for select
   to anon, authenticated
   using (is_published = true);
 
+drop policy if exists "Public read enabled audio_messages" on public.audio_messages;
 create policy "Public read enabled audio_messages"
   on public.audio_messages
   for select

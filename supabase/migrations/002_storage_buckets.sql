@@ -25,12 +25,14 @@ set
 
 -- Public read-only access for rendering memories and voice message;
 -- NO public upload, update, or delete permissions.
+drop policy if exists "Public read memories bucket" on storage.objects;
 create policy "Public read memories bucket"
   on storage.objects
   for select
   to anon, authenticated
   using (bucket_id = 'memories');
 
+drop policy if exists "Public read audio bucket" on storage.objects;
 create policy "Public read audio bucket"
   on storage.objects
   for select

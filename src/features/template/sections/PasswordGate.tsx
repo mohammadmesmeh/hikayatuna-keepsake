@@ -31,12 +31,12 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
         body: JSON.stringify({ password }),
       });
 
-      const result = (await response.json()) as { valid?: boolean };
+      const result = (await response.json()) as { valid?: boolean; error?: string };
       if (response.ok && result.valid) {
         onUnlock();
         return;
       }
-      setError(data.errorMessage);
+      setError(result.error || data.errorMessage);
     } catch {
       setError(data.errorMessage);
     } finally {

@@ -94,7 +94,7 @@ insert into public.site_settings (
   'اكتبي كلمة السر...',
   'افتحي الحكاية',
   'كلمة السر غير صحيحة، جربي مرة تانية ♥',
-  crypt('my love', gen_salt('bf')),
+  extensions.crypt('my love', extensions.gen_salt('bf')),
   'BEFORE WE BEGIN',
   'حكاية بتستاهل تنحفظ',
   array['مش كل اللحظات الحلوة بتضل عالذاكرة لحالها...'],
