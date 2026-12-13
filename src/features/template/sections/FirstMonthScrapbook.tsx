@@ -119,14 +119,14 @@ export function FirstMonthScrapbook({ id, couple, data }: FirstMonthScrapbookPro
             dir="ltr"
             className="relative z-30 mr-auto -ml-6 sm:-ml-12 -mb-6 sm:-mb-8 pointer-events-none select-none"
           >
-            <span className="font-script text-5xl sm:text-6xl text-[#8B1E2B] drop-shadow-[0_2px_6px_rgba(246,240,228,0.9)]">
+            <span className="font-script text-5xl sm:text-6xl text-crimson-ink drop-shadow-[0_2px_6px_rgba(246,240,228,0.9)]">
               {data.scriptOverlay}
             </span>
           </div>
 
           <div
             ref={polaroidRef}
-            className="preserve-3d w-64 sm:w-72 bg-[#FAF6ED] p-3 pb-12 rounded-[2px] border border-light-outline-variant/60 shadow-[0_28px_65px_rgba(30,20,16,0.22)]"
+            className="preserve-3d w-64 sm:w-72 bg-polaroid-paper p-3 pb-12 rounded-[2px] border border-light-outline-variant/60 shadow-[0_28px_65px_rgba(30,20,16,0.22)]"
           >
             <div className="w-full h-72 sm:h-80 overflow-hidden bg-espresso-brown">
               <JournalImage
@@ -137,7 +137,7 @@ export function FirstMonthScrapbook({ id, couple, data }: FirstMonthScrapbookPro
             </div>
 
             <div dir="ltr" className="pt-3 px-1 flex items-center justify-between">
-              <span className="font-script text-2xl text-[#8B1E2B]">{data.dateLabel}</span>
+              <span className="font-script text-2xl text-crimson-ink">{data.dateLabel}</span>
               <span className="font-editorial text-xs tracking-[0.2em] text-light-outline uppercase">
                 {data.memoTag}
               </span>

@@ -2,6 +2,7 @@
 
 @theme inline {
   --color-espresso-brown: #1E1410;
+  --color-espresso-deep: #140D0A;
   --color-warm-chocolate: #322119;
   --color-muted-burgundy: #5C242B;
   --color-on-muted-burgundy: #F6F0E4;
@@ -9,8 +10,15 @@
   --color-on-dusty-terracotta: #F8F4EA;
   --color-warm-parchment: #EFE6D5;
   --color-antique-cream: #F6F0E4;
+  --color-polaroid-paper: #FAF6ED;
   --color-aged-gold: #B49664;
+  --color-gold-shimmer: #E6C792;
   --color-on-aged-gold: #1E1410;
+  --color-crimson-ink: #8B1E2B;
+  --color-rose-blush: #F2A3B8;
+  --color-love-burst: #E12D48;
+  --color-wax-highlight: #8E303B;
+  --color-wax-shadow: #3E151A;
 
   --color-light-primary: #5C242B;
   --color-light-on-primary: #F6F0E4;

@@ -1,84 +1,164 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { MelodySynth } from '../services/melodySynth';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import type { AudioPlaybackStatus, AudioPlayerController } from '../types/audio.types';
 
 interface UseAudioPlayerOptions {
   audioUrl: string;
-  defaultDurationSeconds: number;
+  enabled: boolean;
+  defaultDurationSeconds?: number;
 }
 
-export function useAudioPlayer({ audioUrl, defaultDurationSeconds }: UseAudioPlayerOptions) {
-  const [playing, setPlaying] = useState(false);
+export interface UseAudioPlayerResult extends AudioPlayerController {
+  audioElRef: React.RefObject<HTMLAudioElement | null>;
+  audioUrl: string;
+  onLoadStart: () => void;
+  onLoadedMetadata: (event: SyntheticEvent<HTMLAudioElement>) => void;
+  onCanPlay: () => void;
+  onTimeUpdate: (event: SyntheticEvent<HTMLAudioElement>) => void;
+  onEnded: () => void;
+  onError: () => void;
+}
+
+export function useAudioPlayer({
+  audioUrl,
+  enabled,
+  defaultDurationSeconds = 0,
+}: UseAudioPlayerOptions): UseAudioPlayerResult {
+  const hasAudio = Boolean(enabled && audioUrl.trim());
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const startedOnceRef = useRef(false);
+
+  const [status, setStatus] = useState<AudioPlaybackStatus>(
+    hasAudio ? 'idle' : 'unavailable',
+  );
   const [seconds, setSeconds] = useState(0);
   const [duration, setDuration] = useState(defaultDurationSeconds);
-  const audioElRef = useRef<HTMLAudioElement | null>(null);
-  const synthRef = useRef<MelodySynth | null>(null);
-
-  const hasRealAudio = Boolean(audioUrl);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!hasRealAudio) {
+    if (!hasAudio) {
+      setStatus('unavailable');
+      setSeconds(0);
       setDuration(defaultDurationSeconds);
+      return;
     }
-  }, [hasRealAudio, defaultDurationSeconds]);
+    setStatus('idle');
+    setErrorMessage(null);
+  }, [hasAudio, audioUrl, defaultDurationSeconds]);
 
   useEffect(() => {
-    if (!hasRealAudio) return;
     const el = audioElRef.current;
-    if (!el) return;
-
-    if (playing) {
-      void el.play().catch(() => setPlaying(false));
-    } else {
-      el.pause();
-    }
-  }, [hasRealAudio, playing]);
-
-  useEffect(() => {
-    if (hasRealAudio || !playing) return;
-
-    if (!synthRef.current) {
-      synthRef.current = new MelodySynth();
-    }
-
-    synthRef.current.playSoftNote();
-    const interval = window.setInterval(() => {
-      synthRef.current?.playSoftNote();
-      setSeconds((prev) => Math.min(prev + 1, duration));
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [playing, hasRealAudio, duration]);
-
-  useEffect(() => {
-    if (hasRealAudio || !playing || duration <= 0) return;
-    if (seconds < duration) return;
-
-    setPlaying(false);
-    setSeconds(0);
-  }, [duration, hasRealAudio, playing, seconds]);
-
-  useEffect(() => {
     return () => {
-      synthRef.current?.dispose();
-      synthRef.current = null;
+      if (el) {
+        el.pause();
+        el.currentTime = 0;
+      }
     };
   }, []);
 
-  const togglePlay = useCallback(() => setPlaying((prev) => !prev), []);
-  const progressPercent = duration > 0 ? Math.min(100, Math.round((seconds / duration) * 100)) : 0;
+  const playAudio = useCallback(() => {
+    if (!hasAudio) return;
+    const el = audioElRef.current;
+    if (!el) return;
+
+    setErrorMessage(null);
+    setStatus('loading');
+
+    void el
+      .play()
+      .then(() => {
+        setStatus('playing');
+      })
+      .catch(() => {
+        setStatus('error');
+        setErrorMessage('تعذر تشغيل الرسالة الصوتية، اضغطي لإعادة المحاولة.');
+      });
+  }, [hasAudio]);
+
+  const pauseAudio = useCallback(() => {
+    const el = audioElRef.current;
+    if (!el) return;
+    el.pause();
+    setStatus('paused');
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    if (!hasAudio) return;
+    if (status === 'playing' || status === 'loading') {
+      pauseAudio();
+    } else {
+      playAudio();
+    }
+  }, [hasAudio, status, pauseAudio, playAudio]);
+
+  const startFromInteraction = useCallback(() => {
+    if (!hasAudio || startedOnceRef.current) return;
+    startedOnceRef.current = true;
+    playAudio();
+  }, [hasAudio, playAudio]);
+
+  const stop = useCallback(() => {
+    const el = audioElRef.current;
+    if (!el) return;
+    el.pause();
+    el.currentTime = 0;
+    setSeconds(0);
+    setStatus(hasAudio ? 'idle' : 'unavailable');
+  }, [hasAudio]);
+
+  const onLoadStart = useCallback(() => {
+    if (status === 'playing') return;
+    setStatus('loading');
+  }, [status]);
+
+  const onLoadedMetadata = useCallback((event: SyntheticEvent<HTMLAudioElement>) => {
+    const loaded = event.currentTarget.duration;
+    if (Number.isFinite(loaded) && loaded > 0) {
+      setDuration(Math.round(loaded));
+    }
+  }, []);
+
+  const onCanPlay = useCallback(() => {
+    setStatus((prev) => (prev === 'loading' ? 'idle' : prev));
+  }, []);
+
+  const onTimeUpdate = useCallback((event: SyntheticEvent<HTMLAudioElement>) => {
+    setSeconds(Math.floor(event.currentTarget.currentTime));
+  }, []);
+
+  const onEnded = useCallback(() => {
+    setStatus('ended');
+    setSeconds(0);
+  }, []);
+
+  const onError = useCallback(() => {
+    setStatus('error');
+    setErrorMessage('تعذر تحميل ملف الرسالة الصوتية.');
+  }, []);
+
+  const progressPercent =
+    duration > 0 ? Math.min(100, Math.round((seconds / duration) * 100)) : 0;
 
   return {
-    playing,
+    status,
+    hasAudio,
+    playing: status === 'playing',
+    loading: status === 'loading',
+    errorMessage,
     seconds,
     duration,
     progressPercent,
-    hasRealAudio,
     audioElRef,
-    setDuration,
-    setSeconds,
-    setPlaying,
+    audioUrl,
     togglePlay,
+    startFromInteraction,
+    stop,
+    onLoadStart,
+    onLoadedMetadata,
+    onCanPlay,
+    onTimeUpdate,
+    onEnded,
+    onError,
   };
 }

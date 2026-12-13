@@ -92,7 +92,7 @@ export function TornNoteCollage({ id, data }: TornNoteCollageProps) {
       <div className="relative z-20 w-full max-w-md flex flex-col items-center preserve-3d">
         <div
           ref={polaroidRef}
-          className="preserve-3d relative z-30 -mb-10 w-56 sm:w-64 bg-[#FAF6ED] p-2.5 pb-6 rounded-[2px] shadow-[0_26px_60px_rgba(0,0,0,0.62)]"
+          className="preserve-3d relative z-30 -mb-10 w-56 sm:w-64 bg-polaroid-paper p-2.5 pb-6 rounded-[2px] shadow-[0_26px_60px_rgba(0,0,0,0.62)]"
         >
           <div
             aria-hidden="true"
@@ -126,7 +126,7 @@ export function TornNoteCollage({ id, data }: TornNoteCollageProps) {
             ))}
           </div>
 
-          <blockquote className="font-handwritten text-2xl sm:text-[26px] leading-[36px] text-[#8B1E2B] text-pretty">
+          <blockquote className="font-handwritten text-2xl sm:text-[26px] leading-[36px] text-crimson-ink text-pretty">
             {data.quote}
           </blockquote>
 

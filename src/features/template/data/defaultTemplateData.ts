@@ -1,35 +1,47 @@
 import type { WebsiteMedia, WebsiteTemplateData } from '../types/template.types';
 
+/**
+ * Expected local/storage media slots.
+ * Broken external Googleusercontent URLs were removed; `JournalImage` renders
+ * themed placeholders until real photos are placed in `public/images/` or
+ * loaded from the Supabase `memories` Storage bucket.
+ */
 const TEMPLATE_MEDIA = {
   sunsetWindowCurtain: {
     id: 'sunset-window-curtain',
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrCJ7wM4qy24uJAl_svh5c9ww4W42CmEILOoOoDQ2ealWSI42aKAAA4aDjjLhWXxzqVeLGjyKTzULmf4vv-wcBdRkK-lVIhqZabT9W1PMyQfu8nNANqH40GT0NCtN96vM2lQ2jB82zI3z6TV7v9SiNis6TAUpcECwArQMb3amaTbehZ2P9cSvHtbX-0ySUsaxZg9LMaept97QYFfSZw3ER2eKC8gprtZ4h9YotaxLqpJJvviuvI56BaLrXkqG_bId0I',
+    src: '',
     alt: 'ضوء الغروب من النافذة',
+    fallbackLabel: 'ضوء الغروب الأول',
   },
   roseBookLetter: {
     id: 'rose-book-letter',
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrBgayGCooKn2wdM5kax4iHnULNTsoYvF7Tyl6MJJf7cGhSS68bnPJESxH634mC3_YWpfFTDVMYjP6zoMoNovwZOcLxTD4-shJe48OVWhIOMtmu0KucDxLtqXXkvqSiq4A0zb0KdEap3OW3671sDPJjvHDKLD38cH_OGVAAjlXitVsG_hDI-2rLSoz-GI4SXq4XAPvtrhl2t64bBkyAX7TJqu4dOlH9MNZyIeldMzLglDnzjazn_3UBog-sL',
+    src: '',
     alt: 'وردة طبيعية بجانب كتاب',
+    fallbackLabel: 'وردة وكتاب',
   },
   candlelitLetterDesk: {
     id: 'candlelit-letter-desk',
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrDv9CaLtWRru_NfpvdE3qCZAyg8XPAiZCZuuCEBq-7uXMc1G9LleC-HziLCFhaIoutvrc_2g_ndij5SUBHWnfcqjlRxmjQChMBCIXC_m_glo5agcAdKpHeubKyXaOa_3R-5ws3vBWUZc4qOY3BQrJdI3XJhcK3KvYOtJh6xPu9Xlr82ibi-Jlf4CDsCVvz9jP869xRD8XPdTTHF_7cbKRoXKkpSpfnCtymL5uwBhSuSxEsnkuCWYmMIJcOxvNvcHA',
+    src: '',
     alt: 'رسالة على ضوء الشموع',
+    fallbackLabel: 'ليلة على ضوء الشموع',
   },
   polaroidAlbumDesk: {
     id: 'polaroid-album-desk',
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrDF4KUzv9aT6f3XLxd9bpJa610J5QmpqM-MvoZ7VI2s-P_A6sn2Svu8ia8LOxSn0qima9jEWbJ-9h--F-r5zTxAXI8Hi1pKBzthFg8PWbVBjc7v7Up9QPjMGD5Ic6dSu2bSgaHybUWcSF61C0HLDtQKh_7QyBSNQumLxc-xptG2JcE-1ZI1bt7ylUoPz5cYO0hr4MICJj6LR2DGUq0P-yV81GXbgA-FqxBFpyPGO5RSLEjm_ZSK8TtiTZLERiCm',
+    src: '',
     alt: 'ألبوم صور قديم',
+    fallbackLabel: 'صورنا القديمة',
   },
   handWritingLetter: {
     id: 'hand-writing-letter',
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrC042wk1B2zxsiZUtwtOjPS6PhOfo5C0srW84_yEvaPqdenHbSTUzJe2HFX0P5uqq28IXsA9YkNlkRuyEIjHf4a17GFUlb8ZvuKG0Th-JzFPNqQLIBEG4Jw4Ydr8RhnxVGg5Z9ijPFRRyd1YsRFtHyCLA8CqQQ-RYuu0-778GmjaUcRLCfBtqoM55J44VUJdw2Qf9RNE6jvtnS_B8Qa1Bx8vgiMS8HP3xzQjPssDBGA2KtHdAFkTSWNh75TOymM',
+    src: '',
     alt: 'يد تكتب رسالة',
+    fallbackLabel: 'كلمات على الورق',
   },
   engagementRingLinen: {
     id: 'engagement-ring-linen',
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrDhEijPtkcWiNrWMHu8VsOU4YOkAd6iwlV0t2mvLOngs9Uk6AgNGEHNXccnyJaelbuaQ5Glibjc2UlIyxEUo4VaUJtZxAhSusl-aI3RlFaUAQvXKW8Xjg1wHZqJJwGyj-l4HG8TIkaSZKCqa1M3ruI9U-AVDak-3ND83ehUtqIEn1DjVAg4yK58tixkHkfcdDpn50xbaDcsQ_RlDqkM5R_1nWi43gY7E7YAuWdrERm7GqGg-5hGYtqzE_JmdbJWuA8',
+    src: '',
     alt: 'خاتم الخطوبة على قماش كريمي',
+    fallbackLabel: 'وعدنا الأجمل',
   },
 } satisfies Record<string, WebsiteMedia>;
 
@@ -66,7 +78,7 @@ export const DEFAULT_WEBSITE_DATA: WebsiteTemplateData = {
     subtitle: 'اكتبي كلمة السر الخاصة فينا حتى نفتح ألبوم حكايتنا.',
     placeholder: 'اكتبي كلمة السر... (جربي: My Love)',
     submitLabel: 'افتحي الحكاية',
-    demoPassword: 'My Love',
+    checkingLabel: 'جاري التحقق...',
     errorMessage: 'كلمة السر غير صحيحة، جربي مرة تانية ♥',
   },
   romanticIntro: {
@@ -199,7 +211,7 @@ export const DEFAULT_WEBSITE_DATA: WebsiteTemplateData = {
         ],
         closingPrefix: 'بحبك دايمًا،',
         closedHint: 'اضغطي على الختم في النص لفتح الرسالة',
-        openedHint: 'كمّلي سكرول لتقليب صفحات دفتر حكايتنا',
+        openedHint: 'كمّلي سكرول لمتابعة باقي حكايتنا',
         foldButtonLabel: 'طي الورقة',
         journalLabel: 'THE LOVE JOURNAL',
       },
@@ -239,8 +251,10 @@ export const DEFAULT_WEBSITE_DATA: WebsiteTemplateData = {
         quote: '«إنتِ بيتي، وحكايتي اللي ما بتنتهي.»',
         audio: {
           url: '',
-          label: 'مقطوعة هادئة لذكرى اليوم',
-          durationSeconds: 38,
+          title: 'رسالة صوتية خاصة إلك',
+          description: 'سيتم إرفاق التسجيل الصوتي الشخصي قريبًا.',
+          enabled: false,
+          durationSeconds: 0,
         },
         replayLabel: 'ارجعي من بداية الحكاية',
       },

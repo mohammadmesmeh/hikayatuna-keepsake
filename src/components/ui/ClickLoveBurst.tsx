@@ -73,7 +73,7 @@ export function ClickLoveBurst() {
               translateX: '-50%',
               translateY: '-50%',
             }}
-            className="font-handwritten text-2xl sm:text-3xl text-[#E12D48] drop-shadow-[0_4px_14px_rgba(225,45,72,0.55)] whitespace-nowrap"
+            className="font-handwritten text-2xl sm:text-3xl text-love-burst drop-shadow-[0_4px_14px_rgba(225,45,72,0.55)] whitespace-nowrap"
           >
             بحبك ♥
           </motion.span>

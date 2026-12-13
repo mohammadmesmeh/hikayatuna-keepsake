@@ -22,7 +22,10 @@ export function MemoriesGalleryVertical({ id, data }: MemoriesGalleryVerticalPro
   useBodyScrollLock(Boolean(activeModal));
 
   const validMemories = useMemo(
-    () => data.items.filter((item) => Boolean(item.id && item.media?.src)),
+    () =>
+      data.items.filter((item) =>
+        Boolean(item.id && (item.media?.src || item.title || item.note)),
+      ),
     [data.items],
   );
 

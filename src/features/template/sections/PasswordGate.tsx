@@ -2,9 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, KeyRound } from 'lucide-react';
+import { ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
 import type { CoupleProfile, PasswordGateData } from '../types/template.types';
-import { validateDemoPassword } from '../utils/passwordGate';
 
 interface PasswordGateProps {
   couple: CoupleProfile;
@@ -16,15 +15,33 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
   const prefersReducedMotion = useReducedMotion();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (validateDemoPassword(password, data.demoPassword)) {
-      setError(null);
-      onUnlock();
-      return;
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/verify-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+
+      const result = (await response.json()) as { valid?: boolean };
+      if (response.ok && result.valid) {
+        onUnlock();
+        return;
+      }
+      setError(data.errorMessage);
+    } catch {
+      setError(data.errorMessage);
+    } finally {
+      setIsSubmitting(false);
     }
-    setError(data.errorMessage);
   };
 
   return (
@@ -41,7 +58,7 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
       />
 
       <div className="relative z-10 w-full max-w-md rounded-2xl border border-aged-gold/35 bg-warm-chocolate/55 backdrop-blur-md p-8 sm:p-10 shadow-[0_32px_90px_rgba(0,0,0,0.75)] text-center flex flex-col items-center gap-6">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#8E303B] via-muted-burgundy to-[#3E151A] border-2 border-aged-gold/80 shadow-[0_10px_28px_rgba(0,0,0,0.6)] flex items-center justify-center">
+        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-wax-highlight via-muted-burgundy to-wax-shadow border-2 border-aged-gold/80 shadow-[0_10px_28px_rgba(0,0,0,0.6)] flex items-center justify-center">
           <KeyRound className="w-7 h-7 text-aged-gold" aria-hidden="true" />
         </div>
 
@@ -69,16 +86,17 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
               id="keepsake-password"
               type="password"
               autoFocus
+              disabled={isSubmitting}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (error) setError(null);
               }}
               placeholder={data.placeholder}
-              className="w-full min-h-12 px-5 py-3 rounded-xl bg-espresso-brown/85 border border-aged-gold/40 text-antique-cream placeholder:text-warm-parchment/45 text-center font-body text-body-md focus:outline-none focus:border-aged-gold focus:ring-2 focus:ring-aged-gold/30 transition-colors"
+              className="w-full min-h-12 px-5 py-3 rounded-xl bg-espresso-brown/85 border border-aged-gold/40 text-antique-cream placeholder:text-warm-parchment/45 text-center font-body text-body-md focus:outline-none focus:border-aged-gold focus:ring-2 focus:ring-aged-gold/30 transition-colors disabled:opacity-60"
             />
             {error && (
-              <p role="alert" className="font-handwritten text-base text-[#F2A3B8]">
+              <p role="alert" className="font-handwritten text-base text-rose-blush">
                 {error}
               </p>
             )}
@@ -86,10 +104,15 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 min-h-12 px-7 py-3 rounded-full bg-aged-gold text-on-aged-gold font-label text-lg font-bold shadow-[0_12px_30px_rgba(180,150,100,0.35)] cursor-pointer hover:brightness-105 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aged-gold"
+            disabled={isSubmitting}
+            className="w-full inline-flex items-center justify-center gap-2 min-h-12 px-7 py-3 rounded-full bg-aged-gold text-on-aged-gold font-label text-lg font-bold shadow-[0_12px_30px_rgba(180,150,100,0.35)] cursor-pointer hover:brightness-105 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aged-gold disabled:opacity-70 disabled:cursor-wait"
           >
-            <span>{data.submitLabel}</span>
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{isSubmitting ? data.checkingLabel : data.submitLabel}</span>
+            {isSubmitting ? (
+              <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+            ) : (
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
           </button>
         </form>
       </div>

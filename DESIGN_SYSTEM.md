@@ -17,17 +17,21 @@ This document records the actual implemented design system of **حكايتنا (
 | Role | Token | Value | Usage |
 | --- | --- | --- | --- |
 | Dark Canvas | `--color-espresso-brown` | `#1E1410` | Primary dark background, deep shadows, text on light surfaces |
+| Deep Backdrop | `--color-espresso-deep` | `#140D0A` | Deep vignette edges and outer HTML canvas |
 | Dark Surface | `--color-warm-chocolate` | `#322119` | Elevated dark cards, envelope folds, audio player |
 | Primary Accent (Light) | `--color-muted-burgundy` | `#5C242B` | Wax seals, editorial headings on parchment, photo-strip backdrop |
+| Wax Seal Highlight / Shadow | `--color-wax-highlight` / `--color-wax-shadow` | `#8E303B` / `#3E151A` | 3D wax seal radial/linear gradient endpoints |
 | Secondary Accent | `--color-dusty-terracotta` | `#A35D4B` | Subtle secondary highlights and floating heart accents |
-| Primary Accent (Dark) | `--color-aged-gold` | `#B49664` | Primary CTAs on dark surfaces, borders, eyebrows, progress thread |
+| Primary Accent (Dark) | `--color-aged-gold` / `--color-gold-shimmer` | `#B49664` / `#E6C792` | Primary CTAs on dark surfaces, borders, eyebrows, progress thread |
 | Light Surface | `--color-warm-parchment` | `#EFE6D5` | Polaroid mats, scrapbook backgrounds, counter section |
 | Light Canvas / Ink | `--color-antique-cream` | `#F6F0E4` | Primary text on dark surfaces, counter cards, photo-strip paper |
+| Polaroid Paper | `--color-polaroid-paper` | `#FAF6ED` | Crisp Polaroid mat paper in scrapbook and collage sections |
 | Text on Gold | `--color-on-aged-gold` | `#1E1410` | Button labels on aged-gold surfaces |
 | Light Outline | `--color-light-outline` | `#7D5F50` | Secondary labels, dates, unit captions |
 | Light Border | `--color-light-outline-variant` | `#C9B9A2` | Paper borders, dividers, card outlines |
 | Dark Border | `--color-dark-outline-variant` | `#4B362D` | Subtle dark container borders |
-| Script Crimson Ink | *(inline utility)* | `#8B1E2B` / `#E12D48` | Handwritten overlays (`I love you.`), torn-note quotes, tap bursts |
+| Script Crimson Ink | `--color-crimson-ink` | `#8B1E2B` | Handwritten overlays (`I love you.`), torn-note quotes |
+| Rose Blush / Tap Burst | `--color-rose-blush` / `--color-love-burst` | `#F2A3B8` / `#E12D48` | Password error feedback and `"بحبك ♥"` tap burst |
 
 ---
 

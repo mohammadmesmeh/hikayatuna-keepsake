@@ -14,8 +14,12 @@ export interface WebsiteMedia {
 
 export interface WebsiteAudio {
   url: string;
-  label: string;
-  durationSeconds: number;
+  title: string;
+  description?: string;
+  enabled: boolean;
+  durationSeconds?: number;
+  mimeType?: string;
+  fileSizeBytes?: number;
 }
 
 export interface MemoryItem {
@@ -66,7 +70,7 @@ export interface PasswordGateData {
   subtitle: string;
   placeholder: string;
   submitLabel: string;
-  demoPassword: string;
+  checkingLabel: string;
   errorMessage: string;
 }
 
