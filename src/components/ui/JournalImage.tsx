@@ -12,8 +12,14 @@ interface JournalImageProps {
   variant?: 'dark' | 'light';
   sizes?: string;
   priority?: boolean;
+  /** For purely decorative frames: render a quiet gradient instead of a labelled placeholder. */
+  decorative?: boolean;
 }
 
+/**
+ * Image wrapper using `next/image` with a themed fallback. The fallback is
+ * keyed to `src`, so switching images never leaves a stale error state behind.
+ */
 export function JournalImage({
   src,
   alt,
@@ -22,10 +28,20 @@ export function JournalImage({
   variant = 'light',
   sizes = '(max-width: 768px) 90vw, 480px',
   priority = false,
+  decorative = false,
 }: JournalImageProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  if (hasError || !src) {
+  if (failedSrc === src || !src) {
+    if (decorative) {
+      return (
+        <div
+          aria-hidden="true"
+          className={`w-full h-full bg-gradient-to-br from-warm-chocolate/80 via-muted-burgundy/40 to-espresso-brown/80 ${className}`}
+        />
+      );
+    }
+
     return (
       <div
         role="img"
@@ -55,7 +71,7 @@ export function JournalImage({
         sizes={sizes}
         priority={priority}
         referrerPolicy="no-referrer"
-        onError={() => setHasError(true)}
+        onError={() => setFailedSrc(src)}
         className={className}
       />
     </div>

@@ -8,14 +8,20 @@ export interface WebsiteMetadata {
 export interface WebsiteMedia {
   id: string;
   src: string;
+  storagePath?: string;
   alt: string;
   fallbackLabel?: string;
 }
 
 export interface WebsiteAudio {
   url: string;
-  label: string;
-  durationSeconds: number;
+  storagePath?: string;
+  title: string;
+  description?: string;
+  enabled: boolean;
+  durationSeconds?: number;
+  mimeType?: string;
+  fileSizeBytes?: number;
 }
 
 export interface MemoryItem {
@@ -25,6 +31,7 @@ export interface MemoryItem {
   date?: string;
   note?: string;
   romanticMessage?: string;
+  isPublished?: boolean;
   media: WebsiteMedia;
 }
 
@@ -66,7 +73,7 @@ export interface PasswordGateData {
   subtitle: string;
   placeholder: string;
   submitLabel: string;
-  demoPassword: string;
+  checkingLabel: string;
   errorMessage: string;
 }
 
@@ -151,6 +158,34 @@ export interface FutureSectionData {
   replayLabel: string;
 }
 
+export interface PublicGateData {
+  metadata: WebsiteMetadata;
+  coupleNames: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
+  loveGate: LoveGateData;
+  passwordGate: PasswordGateData;
+}
+
+export type SectionKey =
+  | 'opening'
+  | 'counter'
+  | 'firstMonth'
+  | 'memories'
+  | 'tornNote'
+  | 'envelope'
+  | 'photoStrip'
+  | 'future';
+
+export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
+  'opening',
+  'counter',
+  'firstMonth',
+  'memories',
+  'tornNote',
+  'envelope',
+  'photoStrip',
+  'future',
+];
+
 export interface WebsiteTemplateData {
   templateId: string;
   metadata: WebsiteMetadata;
@@ -158,6 +193,7 @@ export interface WebsiteTemplateData {
   loveGate: LoveGateData;
   passwordGate: PasswordGateData;
   romanticIntro: RomanticIntroData;
+  sectionOrder?: readonly SectionKey[];
   sections: {
     opening: WebsiteSection<'opening', OpeningSectionData>;
     firstMonth: WebsiteSection<'first-month', FirstMonthSectionData>;

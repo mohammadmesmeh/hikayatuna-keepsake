@@ -6,7 +6,7 @@ import { Heart } from 'lucide-react';
 import type { CoupleProfile, LoveGateData } from '../types/template.types';
 
 interface LoveGateProps {
-  couple: CoupleProfile;
+  couple: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
   data: LoveGateData;
   onAccept: () => void;
 }
@@ -60,7 +60,7 @@ export function LoveGate({ couple, data, onAccept }: LoveGateProps) {
         ref={arenaRef}
         className="relative z-10 w-full max-w-md rounded-2xl border border-aged-gold/35 bg-warm-chocolate/55 backdrop-blur-md p-8 sm:p-10 shadow-[0_32px_90px_rgba(0,0,0,0.75)] text-center flex flex-col items-center gap-6"
       >
-        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#8E303B] via-muted-burgundy to-[#3E151A] border-2 border-aged-gold/80 shadow-[0_10px_28px_rgba(0,0,0,0.6)] flex items-center justify-center">
+        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-wax-highlight via-muted-burgundy to-wax-shadow border-2 border-aged-gold/80 shadow-[0_10px_28px_rgba(0,0,0,0.6)] flex items-center justify-center">
           <Heart className="w-7 h-7 text-aged-gold fill-aged-gold/30" aria-hidden="true" />
         </div>
 

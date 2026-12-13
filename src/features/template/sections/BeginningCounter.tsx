@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { useElapsedTime } from '@/features/dates/hooks/useElapsedTime';
+import { createScrollScene, gsap } from '@/lib/motion';
 import type { CounterSectionData, CoupleProfile } from '../types/template.types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface BeginningCounterProps {
   id: string;
@@ -38,10 +35,7 @@ export function BeginningCounter({ id, couple, data }: BeginningCounterProps) {
     const section = sectionRef.current;
     if (!section) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const ctx = gsap.context(() => {
+    return createScrollScene(section, () => {
       gsap.from(sealRef.current, {
         scale: 0.6,
         y: -20,
@@ -82,9 +76,7 @@ export function BeginningCounter({ id, couple, data }: BeginningCounterProps) {
           toggleActions: 'play none none reverse',
         },
       });
-    }, section);
-
-    return () => ctx.revert();
+    });
   }, []);
 
   const units = [

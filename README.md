@@ -1,20 +1,30 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Hikayatuna Keepsake (حكايتنا)
 
-# Run and deploy your AI Studio app
+A romantic, Arabic RTL, interactive keepsake website built with **Next.js 15 (App Router)**, **Strict TypeScript**, **Tailwind CSS v4**, **GSAP + ScrollTrigger**, **Lenis**, and **Motion**.
 
-This contains everything you need to run your app locally.
+## Features
 
-View your app in AI Studio: https://ai.studio/apps/f0c9ee09-d906-4784-81d3-a3114d33ce2d
+- **4-Step Visitor Experience:**
+  1. `LoveGate`: Playful `"بتحبيني؟"` screen with a fixed `"آه، بحبك ♥"` button and a dodging `"لا"` button (desktop, touch, and reduced-motion aware).
+  2. `PasswordGate`: Server-verified password gate (`/api/verify-password`) supporting Supabase bcrypt RPC and static demo fallback (`My Love`).
+  3. `RomanticIntroScreen`: Emotional Arabic introduction leading into the keepsake.
+  4. Main Website: Z-axis opening tunnel, live relationship counter (`BeginningCounter`), scrapbook collage (`FirstMonthScrapbook`), vertical alternating memories gallery (`MemoriesGalleryVertical`) with lightbox modal, torn-note collage, 3D wax-seal envelope (`Envelope3D`), burgundy photo strip, and personal voice message (`FutureOutro`).
+- **Supabase-Ready Data Access Layer:** Reads `site_settings`, `website_sections`, `memories`, and `audio_messages` when configured, falling back gracefully to `DEFAULT_WEBSITE_DATA`.
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
-
-
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   ```bash
+   npm install
+   ```
+2. Optional — configure Supabase in `.env.local` (see [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md) and `.env.example`). Without `.env.local`, the site runs cleanly in static demo mode.
+3. Start development server:
+   ```bash
+   npm run dev
+   ```
+4. Quality checks & production build:
+   ```bash
+   npm run typecheck
+   npm run lint
+   npm run build
+   ```
