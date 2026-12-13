@@ -1,13 +1,16 @@
 import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import {
+  createOwnerSessionToken,
   createSessionToken,
   getSessionCookieOptions,
+  OWNER_SESSION_COOKIE_NAME,
   SESSION_COOKIE_NAME,
 } from '@/lib/auth/session';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const DEFAULT_DEMO_PASSWORD = process.env.SITE_DEMO_PASSWORD ?? 'My Love';
+const OWNER_EDIT_PASSWORD = process.env.OWNER_EDIT_PASSWORD?.trim() ?? '';
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_ATTEMPTS = 8;
 const MAX_PASSWORD_LENGTH = 128;
@@ -45,10 +48,30 @@ function safeCompareStrings(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
-function buildAuthenticatedResponse() {
+function safeCompareExact(a: string, b: string): boolean {
+  const bufA = Buffer.from(a.trim(), 'utf8');
+  const bufB = Buffer.from(b.trim(), 'utf8');
+  if (bufA.length !== bufB.length || bufA.length === 0) {
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
+}
+
+function buildAuthenticatedResponse(isOwner: boolean) {
   const token = createSessionToken();
-  const response = NextResponse.json({ valid: true }, { status: 200 });
+  const response = NextResponse.json({ valid: true, isOwner }, { status: 200 });
   response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+
+  if (isOwner) {
+    response.cookies.set(
+      OWNER_SESSION_COOKIE_NAME,
+      createOwnerSessionToken(),
+      getSessionCookieOptions(),
+    );
+  } else {
+    response.cookies.set(OWNER_SESSION_COOKIE_NAME, '', getSessionCookieOptions(0));
+  }
+
   return response;
 }
 
@@ -75,6 +98,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ valid: false }, { status: 200 });
     }
 
+    if (OWNER_EDIT_PASSWORD && safeCompareExact(attempt, OWNER_EDIT_PASSWORD)) {
+      return buildAuthenticatedResponse(true);
+    }
+
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       const { data, error } = await supabase.rpc('verify_site_password', {
@@ -89,7 +116,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ valid: false }, { status: 200 });
       }
 
-      return buildAuthenticatedResponse();
+      return buildAuthenticatedResponse(false);
     }
 
     // Static demo mode before Supabase is connected
@@ -98,7 +125,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ valid: false }, { status: 200 });
     }
 
-    return buildAuthenticatedResponse();
+    return buildAuthenticatedResponse(false);
   } catch {
     return NextResponse.json({ valid: false }, { status: 400 });
   }

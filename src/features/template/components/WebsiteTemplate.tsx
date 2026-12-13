@@ -18,7 +18,18 @@ import { TornNoteCollage } from '../sections/TornNoteCollage';
 import { Envelope3D } from '../sections/Envelope3D';
 import { BurgundyPhotoStrip } from '../sections/BurgundyPhotoStrip';
 import { FutureOutro } from '../sections/FutureOutro';
-import type { PublicGateData, WebsiteTemplateData } from '../types/template.types';
+import { OwnerEditBar } from '@/features/editor/components/OwnerEditBar';
+import { SectionEditOverlay } from '@/features/editor/components/SectionEditOverlay';
+import {
+  SectionInlineEditor,
+  type EditableTarget,
+} from '@/features/editor/components/SectionInlineEditor';
+import {
+  DEFAULT_SECTION_ORDER,
+  type PublicGateData,
+  type SectionKey,
+  type WebsiteTemplateData,
+} from '../types/template.types';
 
 const GoldenDustCanvas = dynamic(
   () => import('@/components/ui/GoldenDustCanvas').then((mod) => mod.GoldenDustCanvas),
@@ -36,14 +47,25 @@ interface WebsiteTemplateProps {
   publicGateData: PublicGateData;
   initialWebsiteData: WebsiteTemplateData | null;
   initialAuthenticated: boolean;
+  initialIsOwner?: boolean;
 }
 
 export function WebsiteTemplate({
   publicGateData,
   initialWebsiteData,
   initialAuthenticated,
+  initialIsOwner = false,
 }: WebsiteTemplateProps) {
   const [websiteData, setWebsiteData] = useState<WebsiteTemplateData | null>(initialWebsiteData);
+  const [isOwner, setIsOwner] = useState(initialIsOwner);
+  const [editMode, setEditMode] = useState(false);
+  const [previewAsVisitor, setPreviewAsVisitor] = useState(false);
+  const [editingTarget, setEditingTarget] = useState<EditableTarget | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [step, setStep] = useState<VisitorStep>(
     initialAuthenticated && initialWebsiteData ? 'main' : 'love-question',
   );
@@ -123,8 +145,16 @@ export function WebsiteTemplate({
       throw new Error('Failed to load protected keepsake content');
     }
 
-    const loadedData = (await response.json()) as WebsiteTemplateData;
-    setWebsiteData(loadedData);
+    const payload = (await response.json()) as {
+      websiteData?: WebsiteTemplateData;
+      isOwner?: boolean;
+    };
+    if (!payload.websiteData) {
+      throw new Error('Missing protected keepsake payload');
+    }
+
+    setWebsiteData(payload.websiteData);
+    setIsOwner(Boolean(payload.isOwner));
     setStep('intro');
   }, []);
 
@@ -136,10 +166,85 @@ export function WebsiteTemplate({
       await fetch('/api/logout', { method: 'POST' });
     } finally {
       setWebsiteData(null);
+      setIsOwner(false);
+      setEditMode(false);
+      setPreviewAsVisitor(false);
+      setEditingTarget(null);
+      setSaveStatus(null);
       setStep('love-question');
       setIsLoggingOut(false);
     }
   }, [audioPlayer, isLoggingOut]);
+
+  const handleMoveSection = useCallback(
+    (index: number, delta: -1 | 1) => {
+      if (!websiteData) return;
+      const currentOrder = [...(websiteData.sectionOrder ?? DEFAULT_SECTION_ORDER)];
+      const nextIndex = index + delta;
+      if (nextIndex < 0 || nextIndex >= currentOrder.length) return;
+      const [moved] = currentOrder.splice(index, 1);
+      if (!moved) return;
+      currentOrder.splice(nextIndex, 0, moved);
+      setWebsiteData({ ...websiteData, sectionOrder: currentOrder });
+    },
+    [websiteData],
+  );
+
+  const handleToggleSectionEnabled = useCallback(
+    (key: SectionKey) => {
+      if (!websiteData) return;
+      setWebsiteData({
+        ...websiteData,
+        sections: {
+          ...websiteData.sections,
+          [key]: {
+            ...websiteData.sections[key],
+            enabled: !websiteData.sections[key].enabled,
+          },
+        },
+      });
+    },
+    [websiteData],
+  );
+
+  const handleSaveToSupabase = useCallback(async () => {
+    if (!websiteData || isSaving) return;
+    setIsSaving(true);
+    setSaveStatus(null);
+    try {
+      const response = await fetch('/api/admin/content', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: websiteData }),
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        websiteData?: WebsiteTemplateData;
+        error?: string;
+      };
+      if (!response.ok || !result.ok) {
+        setSaveStatus({
+          type: 'error',
+          message: result.error || 'تعذر حفظ التغييرات في Supabase.',
+        });
+        return;
+      }
+      if (result.websiteData) {
+        setWebsiteData(result.websiteData);
+      }
+      setSaveStatus({
+        type: 'success',
+        message: 'تم حفظ التغييرات في Supabase بنجاح.',
+      });
+    } catch {
+      setSaveStatus({
+        type: 'error',
+        message: 'تعذر الاتصال بالخادم أثناء الحفظ.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isSaving, websiteData]);
 
   const handleBackToTop = () => {
     if (lenisRef.current) {
@@ -237,78 +342,142 @@ export function WebsiteTemplate({
           disabled={isLoggingOut}
           aria-label="قفل الموقع وتسجيل الخروج"
           title="تسجيل الخروج"
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-aged-gold/35 bg-espresso-brown/80 backdrop-blur-md text-aged-gold/90 font-label text-xs shadow-lg cursor-pointer hover:border-aged-gold hover:text-antique-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold disabled:opacity-60"
+          className="fixed top-5 left-5 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-aged-gold/35 bg-espresso-brown/80 backdrop-blur-md text-aged-gold/90 font-label text-xs shadow-lg cursor-pointer hover:border-aged-gold hover:text-antique-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold disabled:opacity-60"
         >
           <Lock className="w-3.5 h-3.5" aria-hidden="true" />
           <span>قفل</span>
         </button>
       )}
 
+      {/* Owner-only simple Edit Mode toolbar */}
+      {isMainVisible && isOwner && (
+        <OwnerEditBar
+          editMode={editMode}
+          previewAsVisitor={previewAsVisitor}
+          isSaving={isSaving}
+          saveStatus={saveStatus}
+          onToggleEditMode={() => {
+            setEditMode((prev) => !prev);
+            setPreviewAsVisitor(false);
+          }}
+          onTogglePreview={() => setPreviewAsVisitor((prev) => !prev)}
+          onOpenSettings={() => setEditingTarget('settings')}
+          onSave={handleSaveToSupabase}
+        />
+      )}
+
+      {isMainVisible && isOwner && editingTarget && websiteData && (
+        <SectionInlineEditor
+          target={editingTarget}
+          data={websiteData}
+          onChange={setWebsiteData}
+          onClose={() => setEditingTarget(null)}
+        />
+      )}
+
       {isMainVisible && websiteData && (
         <main className="relative z-10 w-full">
-          {websiteData.sections.opening.enabled && (
-            <OpeningTunnel
-              id={websiteData.sections.opening.id}
-              couple={websiteData.couple}
-              data={websiteData.sections.opening.data}
-            />
-          )}
+          {(websiteData.sectionOrder ?? DEFAULT_SECTION_ORDER).map((sectionKey, index, arr) => {
+            const showEditorOverlay = isOwner && editMode && !previewAsVisitor;
+            const section = websiteData.sections[sectionKey];
+            if (!section.enabled && !showEditorOverlay) {
+              return null;
+            }
 
-          {websiteData.sections.counter.enabled && (
-            <BeginningCounter
-              id={websiteData.sections.counter.id}
-              couple={websiteData.couple}
-              data={websiteData.sections.counter.data}
-            />
-          )}
+            const renderSection = () => {
+              switch (sectionKey) {
+                case 'opening':
+                  return (
+                    <OpeningTunnel
+                      id={websiteData.sections.opening.id}
+                      couple={websiteData.couple}
+                      data={websiteData.sections.opening.data}
+                    />
+                  );
+                case 'counter':
+                  return (
+                    <BeginningCounter
+                      id={websiteData.sections.counter.id}
+                      couple={websiteData.couple}
+                      data={websiteData.sections.counter.data}
+                    />
+                  );
+                case 'firstMonth':
+                  return (
+                    <FirstMonthScrapbook
+                      id={websiteData.sections.firstMonth.id}
+                      couple={websiteData.couple}
+                      data={websiteData.sections.firstMonth.data}
+                    />
+                  );
+                case 'memories':
+                  return (
+                    <MemoriesGalleryVertical
+                      id={websiteData.sections.memories.id}
+                      data={{
+                        ...websiteData.sections.memories.data,
+                        items: showEditorOverlay
+                          ? websiteData.sections.memories.data.items
+                          : websiteData.sections.memories.data.items.filter(
+                              (item) => item.isPublished !== false,
+                            ),
+                      }}
+                    />
+                  );
+                case 'tornNote':
+                  return (
+                    <TornNoteCollage
+                      id={websiteData.sections.tornNote.id}
+                      data={websiteData.sections.tornNote.data}
+                    />
+                  );
+                case 'envelope':
+                  return (
+                    <Envelope3D
+                      id={websiteData.sections.envelope.id}
+                      couple={websiteData.couple}
+                      data={websiteData.sections.envelope.data}
+                    />
+                  );
+                case 'photoStrip':
+                  return (
+                    <BurgundyPhotoStrip
+                      id={websiteData.sections.photoStrip.id}
+                      couple={websiteData.couple}
+                      data={websiteData.sections.photoStrip.data}
+                    />
+                  );
+                case 'future':
+                  return (
+                    <FutureOutro
+                      id={websiteData.sections.future.id}
+                      couple={websiteData.couple}
+                      data={websiteData.sections.future.data}
+                      audioPlayer={audioPlayer}
+                      onBackToTop={handleBackToTop}
+                    />
+                  );
+              }
+            };
 
-          {websiteData.sections.firstMonth.enabled && (
-            <FirstMonthScrapbook
-              id={websiteData.sections.firstMonth.id}
-              couple={websiteData.couple}
-              data={websiteData.sections.firstMonth.data}
-            />
-          )}
-
-          {websiteData.sections.memories.enabled && (
-            <MemoriesGalleryVertical
-              id={websiteData.sections.memories.id}
-              data={websiteData.sections.memories.data}
-            />
-          )}
-
-          {websiteData.sections.tornNote.enabled && (
-            <TornNoteCollage
-              id={websiteData.sections.tornNote.id}
-              data={websiteData.sections.tornNote.data}
-            />
-          )}
-
-          {websiteData.sections.envelope.enabled && (
-            <Envelope3D
-              id={websiteData.sections.envelope.id}
-              couple={websiteData.couple}
-              data={websiteData.sections.envelope.data}
-            />
-          )}
-
-          {websiteData.sections.photoStrip.enabled && (
-            <BurgundyPhotoStrip
-              id={websiteData.sections.photoStrip.id}
-              couple={websiteData.couple}
-              data={websiteData.sections.photoStrip.data}
-            />
-          )}
-
-          {websiteData.sections.future.enabled && (
-            <FutureOutro
-              id={websiteData.sections.future.id}
-              couple={websiteData.couple}
-              data={websiteData.sections.future.data}
-              audioPlayer={audioPlayer}
-              onBackToTop={handleBackToTop}
-            />
-          )}
+            return (
+              <div key={sectionKey} className={section.enabled ? undefined : 'opacity-50'}>
+                {showEditorOverlay && (
+                  <SectionEditOverlay
+                    sectionKey={sectionKey}
+                    enabled={section.enabled}
+                    isFirst={index === 0}
+                    isLast={index === arr.length - 1}
+                    onMoveUp={() => handleMoveSection(index, -1)}
+                    onMoveDown={() => handleMoveSection(index, 1)}
+                    onToggleEnabled={() => handleToggleSectionEnabled(sectionKey)}
+                    onOpenEditor={() => setEditingTarget(sectionKey)}
+                  />
+                )}
+                <div>{renderSection()}</div>
+              </div>
+            );
+          })}
         </main>
       )}
     </div>

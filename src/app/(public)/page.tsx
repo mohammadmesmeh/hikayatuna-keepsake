@@ -1,13 +1,19 @@
 import { getPublicGateData, getWebsiteTemplateData, WebsiteTemplate } from '@/features/template';
-import { hasValidSession } from '@/lib/auth/session';
+import { hasValidOwnerSession, hasValidSession } from '@/lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const isAuthenticated = await hasValidSession();
+  const [isAuthenticated, isOwner] = await Promise.all([
+    hasValidSession(),
+    hasValidOwnerSession(),
+  ]);
+
   const [publicGateData, initialWebsiteData] = await Promise.all([
     getPublicGateData(),
-    isAuthenticated ? getWebsiteTemplateData() : Promise.resolve(null),
+    isAuthenticated
+      ? getWebsiteTemplateData(undefined, { includeDrafts: isOwner })
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -15,6 +21,7 @@ export default async function HomePage() {
       publicGateData={publicGateData}
       initialWebsiteData={initialWebsiteData}
       initialAuthenticated={isAuthenticated}
+      initialIsOwner={isOwner}
     />
   );
 }

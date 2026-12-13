@@ -2,7 +2,14 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
 import { DEFAULT_WEBSITE_DATA } from '../data/defaultTemplateData';
-import type { MemoryItem, PublicGateData, WebsiteTemplateData } from '../types/template.types';
+import {
+  DEFAULT_SECTION_ORDER,
+  type MemoryItem,
+  type PublicGateData,
+  type SectionKey,
+  type WebsiteMedia,
+  type WebsiteTemplateData,
+} from '../types/template.types';
 
 type PublicSiteSettings = Database['public']['Views']['public_site_settings']['Row'];
 type MemoryRow = Database['public']['Tables']['memories']['Row'];
@@ -50,9 +57,11 @@ async function mapMemories(rows: MemoryRow[] | null): Promise<readonly MemoryIte
       date: row.date_label ?? undefined,
       note: row.note ?? undefined,
       romanticMessage: row.romantic_message ?? undefined,
+      isPublished: row.is_published,
       media: {
         id: `memory-media-${row.id}`,
         src: await resolvePrivateMediaUrl('memories', row.image_path),
+        storagePath: row.image_path ?? undefined,
         alt: row.image_alt || row.title || 'ذكرى',
         fallbackLabel: row.title ?? undefined,
       },
@@ -60,24 +69,145 @@ async function mapMemories(rows: MemoryRow[] | null): Promise<readonly MemoryIte
   );
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function mergeSectionData<T>(baseData: T, override: unknown): T {
+  if (!isPlainRecord(override) || !isPlainRecord(baseData)) {
+    return baseData;
+  }
+
+  const merged: Record<string, unknown> = { ...baseData };
+  for (const [key, val] of Object.entries(override)) {
+    if (val === undefined || val === null) continue;
+    const existing = merged[key];
+    if (isPlainRecord(existing) && isPlainRecord(val)) {
+      merged[key] = { ...existing, ...val };
+    } else {
+      merged[key] = val;
+    }
+  }
+  return merged as T;
+}
+
+async function resolveMediaFrame(media: WebsiteMedia): Promise<WebsiteMedia> {
+  const pathCandidate = media.storagePath || media.src;
+  if (!pathCandidate) return media;
+  if (pathCandidate.startsWith('http://') || pathCandidate.startsWith('https://') || pathCandidate.startsWith('/')) {
+    return media;
+  }
+
+  const signed = await resolvePrivateMediaUrl('memories', pathCandidate);
+  return {
+    ...media,
+    storagePath: pathCandidate,
+    src: signed,
+  };
+}
+
 function applySectionOverrides(
   base: WebsiteTemplateData['sections'],
   rows: SectionRow[] | null,
-): WebsiteTemplateData['sections'] {
-  if (!rows || rows.length === 0) return base;
+): { sections: WebsiteTemplateData['sections']; sectionOrder: readonly SectionKey[] } {
+  if (!rows || rows.length === 0) {
+    return { sections: base, sectionOrder: DEFAULT_SECTION_ORDER };
+  }
 
   const byKey = new Map(rows.map((r) => [r.section_key, r]));
-  const isEnabled = (key: string, fallback: boolean) => byKey.get(key)?.enabled ?? fallback;
+  const getSection = <K extends SectionKey>(key: K): WebsiteTemplateData['sections'][K] => {
+    const row = byKey.get(key);
+    const current = base[key];
+    if (!row) return current;
+    return {
+      ...current,
+      enabled: row.enabled,
+      data: mergeSectionData(current.data, row.content),
+    };
+  };
+
+  const validKeys = new Set<SectionKey>(DEFAULT_SECTION_ORDER);
+  const orderedFromDb = rows
+    .filter((r): r is SectionRow & { section_key: SectionKey } =>
+      validKeys.has(r.section_key as SectionKey),
+    )
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((r) => r.section_key);
+
+  const missingKeys = DEFAULT_SECTION_ORDER.filter((k) => !orderedFromDb.includes(k));
 
   return {
-    opening: { ...base.opening, enabled: isEnabled('opening', base.opening.enabled) },
-    firstMonth: { ...base.firstMonth, enabled: isEnabled('firstMonth', base.firstMonth.enabled) },
-    memories: { ...base.memories, enabled: isEnabled('memories', base.memories.enabled) },
-    tornNote: { ...base.tornNote, enabled: isEnabled('tornNote', base.tornNote.enabled) },
-    envelope: { ...base.envelope, enabled: isEnabled('envelope', base.envelope.enabled) },
-    photoStrip: { ...base.photoStrip, enabled: isEnabled('photoStrip', base.photoStrip.enabled) },
-    counter: { ...base.counter, enabled: isEnabled('counter', base.counter.enabled) },
-    future: { ...base.future, enabled: isEnabled('future', base.future.enabled) },
+    sections: {
+      opening: getSection('opening'),
+      firstMonth: getSection('firstMonth'),
+      memories: getSection('memories'),
+      tornNote: getSection('tornNote'),
+      envelope: getSection('envelope'),
+      photoStrip: getSection('photoStrip'),
+      counter: getSection('counter'),
+      future: getSection('future'),
+    },
+    sectionOrder: [...orderedFromDb, ...missingKeys],
+  };
+}
+
+async function resolveSectionsMedia(
+  sections: WebsiteTemplateData['sections'],
+): Promise<WebsiteTemplateData['sections']> {
+  const [
+    openingLeft,
+    openingRight,
+    openingCenter,
+    firstMonthPhoto,
+    tornBackdrop,
+    tornTaped,
+    stripTop,
+    stripBottom,
+  ] = await Promise.all([
+    resolveMediaFrame(sections.opening.data.leftFrame),
+    resolveMediaFrame(sections.opening.data.rightFrame),
+    resolveMediaFrame(sections.opening.data.centerFrame),
+    resolveMediaFrame(sections.firstMonth.data.photo),
+    resolveMediaFrame(sections.tornNote.data.backdropPhoto),
+    resolveMediaFrame(sections.tornNote.data.tapedPhoto),
+    resolveMediaFrame(sections.photoStrip.data.topFrame),
+    resolveMediaFrame(sections.photoStrip.data.bottomFrame),
+  ]);
+
+  return {
+    ...sections,
+    opening: {
+      ...sections.opening,
+      data: {
+        ...sections.opening.data,
+        leftFrame: openingLeft,
+        rightFrame: openingRight,
+        centerFrame: openingCenter,
+      },
+    },
+    firstMonth: {
+      ...sections.firstMonth,
+      data: {
+        ...sections.firstMonth.data,
+        photo: firstMonthPhoto,
+      },
+    },
+    tornNote: {
+      ...sections.tornNote,
+      data: {
+        ...sections.tornNote.data,
+        backdropPhoto: tornBackdrop,
+        tapedPhoto: tornTaped,
+      },
+    },
+    photoStrip: {
+      ...sections.photoStrip,
+      data: {
+        ...sections.photoStrip.data,
+        topFrame: stripTop,
+        bottomFrame: stripBottom,
+      },
+    },
   };
 }
 
@@ -156,30 +286,42 @@ export async function getPublicGateData(): Promise<PublicGateData> {
  */
 export async function getWebsiteTemplateData(
   slug?: string,
+  options?: { includeDrafts?: boolean },
 ): Promise<WebsiteTemplateData> {
   void slug;
 
-  const supabase = await createSupabaseServerClient();
+  const includeDrafts = Boolean(options?.includeDrafts);
+  const supabase = includeDrafts
+    ? (createSupabaseAdminClient() ?? (await createSupabaseServerClient()))
+    : await createSupabaseServerClient();
+
   if (!supabase) {
     return DEFAULT_WEBSITE_DATA;
   }
 
   try {
+    const memoriesQuery = supabase
+      .from('memories')
+      .select('*')
+      .order('sort_order', { ascending: true });
+    const filteredMemoriesQuery = includeDrafts
+      ? memoriesQuery
+      : memoriesQuery.eq('is_published', true);
+
+    const audioQuery = supabase
+      .from('audio_messages')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1);
+    const filteredAudioQuery = includeDrafts
+      ? audioQuery
+      : audioQuery.eq('is_enabled', true);
+
     const [settingsRes, sectionsRes, memoriesRes, audioRes] = await Promise.all([
       supabase.from('public_site_settings').select('*').limit(1).maybeSingle(),
       supabase.from('website_sections').select('*').order('sort_order', { ascending: true }),
-      supabase
-        .from('memories')
-        .select('*')
-        .eq('is_published', true)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('audio_messages')
-        .select('*')
-        .eq('is_enabled', true)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+      filteredMemoriesQuery,
+      filteredAudioQuery.maybeSingle(),
     ]);
 
     const settings = settingsRes.data as PublicSiteSettings | null;
@@ -187,7 +329,11 @@ export async function getWebsiteTemplateData(
     const memoryRows = memoriesRes.data as MemoryRow[] | null;
     const audioRow = audioRes.data as AudioMessageRow | null;
 
-    const mergedSections = applySectionOverrides(DEFAULT_WEBSITE_DATA.sections, sectionRows);
+    const { sections: overriddenSections, sectionOrder } = applySectionOverrides(
+      DEFAULT_WEBSITE_DATA.sections,
+      sectionRows,
+    );
+    const resolvedSections = await resolveSectionsMedia(overriddenSections);
     const mappedMemories = await mapMemories(memoryRows);
 
     const audioUrl = audioRow?.storage_path
@@ -239,21 +385,23 @@ export async function getWebsiteTemplateData(
             : DEFAULT_WEBSITE_DATA.romanticIntro.paragraphs,
         ctaLabel: settings?.romantic_intro_cta_label ?? DEFAULT_WEBSITE_DATA.romanticIntro.ctaLabel,
       },
+      sectionOrder,
       sections: {
-        ...mergedSections,
+        ...resolvedSections,
         memories: {
-          ...mergedSections.memories,
+          ...resolvedSections.memories,
           data: {
-            ...mergedSections.memories.data,
+            ...resolvedSections.memories.data,
             items: mappedMemories,
           },
         },
         future: {
-          ...mergedSections.future,
+          ...resolvedSections.future,
           data: {
-            ...mergedSections.future.data,
+            ...resolvedSections.future.data,
             audio: {
               url: audioUrl,
+              storagePath: audioRow?.storage_path ?? undefined,
               title: audioRow?.title ?? DEFAULT_WEBSITE_DATA.sections.future.data.audio.title,
               description:
                 audioRow?.description ??

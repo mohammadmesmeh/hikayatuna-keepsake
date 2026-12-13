@@ -2,10 +2,12 @@ import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
 
 export const SESSION_COOKIE_NAME = 'hikayatuna_session';
+export const OWNER_SESSION_COOKIE_NAME = 'hikayatuna_owner_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
 interface SessionPayload {
   v: 1;
+  role: 'visitor' | 'owner';
   iat: number;
   exp: number;
 }
@@ -30,7 +32,7 @@ function signPayload(encodedPayload: string, secret: string): string {
   return createHmac('sha256', secret).update(encodedPayload).digest('base64url');
 }
 
-export function createSessionToken(nowMs: number = Date.now()): string {
+function createSignedToken(role: 'visitor' | 'owner', nowMs: number = Date.now()): string {
   const secret = getSessionSecret();
   if (!secret) {
     throw new Error('SESSION_SECRET is not configured');
@@ -39,6 +41,7 @@ export function createSessionToken(nowMs: number = Date.now()): string {
   const iat = Math.floor(nowMs / 1000);
   const payload: SessionPayload = {
     v: 1,
+    role,
     iat,
     exp: iat + SESSION_TTL_SECONDS,
   };
@@ -48,7 +51,19 @@ export function createSessionToken(nowMs: number = Date.now()): string {
   return `${encoded}.${signature}`;
 }
 
-export function verifySessionToken(token: string | undefined, nowMs: number = Date.now()): boolean {
+export function createSessionToken(nowMs: number = Date.now()): string {
+  return createSignedToken('visitor', nowMs);
+}
+
+export function createOwnerSessionToken(nowMs: number = Date.now()): string {
+  return createSignedToken('owner', nowMs);
+}
+
+function verifySignedToken(
+  token: string | undefined,
+  expectedRole?: 'visitor' | 'owner',
+  nowMs: number = Date.now(),
+): boolean {
   if (!token) return false;
 
   const parts = token.split('.');
@@ -80,6 +95,10 @@ export function verifySessionToken(token: string | undefined, nowMs: number = Da
       return false;
     }
 
+    if (expectedRole && parsed.role !== expectedRole) {
+      return false;
+    }
+
     const nowSec = Math.floor(nowMs / 1000);
     return nowSec < parsed.exp;
   } catch {
@@ -87,10 +106,28 @@ export function verifySessionToken(token: string | undefined, nowMs: number = Da
   }
 }
 
+export function verifySessionToken(token: string | undefined, nowMs: number = Date.now()): boolean {
+  return verifySignedToken(token, undefined, nowMs);
+}
+
+export function verifyOwnerSessionToken(
+  token: string | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  return verifySignedToken(token, 'owner', nowMs);
+}
+
 export async function hasValidSession(): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+export async function hasValidOwnerSession(): Promise<boolean> {
+  const cookieStore = await cookies();
+  const visitorToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const ownerToken = cookieStore.get(OWNER_SESSION_COOKIE_NAME)?.value;
+  return verifySessionToken(visitorToken) && verifyOwnerSessionToken(ownerToken);
 }
 
 export function getSessionCookieOptions(maxAge: number = SESSION_TTL_SECONDS) {
