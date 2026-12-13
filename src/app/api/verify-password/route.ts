@@ -1,5 +1,10 @@
 import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
+import {
+  createSessionToken,
+  getSessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from '@/lib/auth/session';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const DEFAULT_DEMO_PASSWORD = process.env.SITE_DEMO_PASSWORD ?? 'My Love';
@@ -40,6 +45,13 @@ function safeCompareStrings(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+function buildAuthenticatedResponse() {
+  const token = createSessionToken();
+  const response = NextResponse.json({ valid: true }, { status: 200 });
+  response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+  return response;
+}
+
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
   if (isRateLimited(clientIp)) {
@@ -70,16 +82,23 @@ export async function POST(request: Request) {
       });
 
       if (error || typeof data !== 'boolean') {
-        // Fail closed when Supabase is configured; never fall back to demo password.
         return NextResponse.json({ valid: false }, { status: 503 });
       }
 
-      return NextResponse.json({ valid: data }, { status: 200 });
+      if (!data) {
+        return NextResponse.json({ valid: false }, { status: 200 });
+      }
+
+      return buildAuthenticatedResponse();
     }
 
-    // Fallback for static demo mode before Supabase is connected
+    // Static demo mode before Supabase is connected
     const valid = safeCompareStrings(attempt, DEFAULT_DEMO_PASSWORD);
-    return NextResponse.json({ valid }, { status: 200 });
+    if (!valid) {
+      return NextResponse.json({ valid: false }, { status: 200 });
+    }
+
+    return buildAuthenticatedResponse();
   } catch {
     return NextResponse.json({ valid: false }, { status: 400 });
   }

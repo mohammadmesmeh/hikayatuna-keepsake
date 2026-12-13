@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import { Loader2, Mic, Pause, Play } from 'lucide-react';
+import { Loader2, Lock, Mic, Pause, Play } from 'lucide-react';
 import { useAudioPlayer } from '@/features/audio/hooks/useAudioPlayer';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '@/lib/motion';
 import { LoveGate } from '../sections/LoveGate';
@@ -18,7 +18,7 @@ import { TornNoteCollage } from '../sections/TornNoteCollage';
 import { Envelope3D } from '../sections/Envelope3D';
 import { BurgundyPhotoStrip } from '../sections/BurgundyPhotoStrip';
 import { FutureOutro } from '../sections/FutureOutro';
-import type { WebsiteTemplateData } from '../types/template.types';
+import type { PublicGateData, WebsiteTemplateData } from '../types/template.types';
 
 const GoldenDustCanvas = dynamic(
   () => import('@/components/ui/GoldenDustCanvas').then((mod) => mod.GoldenDustCanvas),
@@ -33,28 +33,36 @@ const ClickLoveBurst = dynamic(
 type VisitorStep = 'love-question' | 'password' | 'intro' | 'main';
 
 interface WebsiteTemplateProps {
-  data: WebsiteTemplateData;
+  publicGateData: PublicGateData;
+  initialWebsiteData: WebsiteTemplateData | null;
+  initialAuthenticated: boolean;
 }
 
-export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
-  const [step, setStep] = useState<VisitorStep>('love-question');
+export function WebsiteTemplate({
+  publicGateData,
+  initialWebsiteData,
+  initialAuthenticated,
+}: WebsiteTemplateProps) {
+  const [websiteData, setWebsiteData] = useState<WebsiteTemplateData | null>(initialWebsiteData);
+  const [step, setStep] = useState<VisitorStep>(
+    initialAuthenticated && initialWebsiteData ? 'main' : 'love-question',
+  );
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
-  const { couple, loveGate, passwordGate, romanticIntro, sections } = data;
-  const audioConfig = sections.future.data.audio;
-
+  const audioConfig = websiteData?.sections.future.data.audio;
   const audioPlayer = useAudioPlayer({
-    audioUrl: audioConfig.url,
-    enabled: audioConfig.enabled,
-    defaultDurationSeconds: audioConfig.durationSeconds ?? 0,
+    audioUrl: audioConfig?.url ?? '',
+    enabled: audioConfig?.enabled ?? false,
+    defaultDurationSeconds: audioConfig?.durationSeconds ?? 0,
   });
 
-  const isMainVisible = step === 'main';
+  const isMainVisible = step === 'main' && websiteData !== null;
 
   useEffect(() => {
     if (!isMainVisible) return;
-
     if (prefersReducedMotion()) return;
 
     let mounted = true;
@@ -105,6 +113,34 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
     };
   }, [isMainVisible]);
 
+  const handlePasswordUnlock = useCallback(async () => {
+    const response = await fetch('/api/website-content', {
+      method: 'GET',
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to load protected keepsake content');
+    }
+
+    const loadedData = (await response.json()) as WebsiteTemplateData;
+    setWebsiteData(loadedData);
+    setStep('intro');
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      audioPlayer.stop();
+      await fetch('/api/logout', { method: 'POST' });
+    } finally {
+      setWebsiteData(null);
+      setStep('love-question');
+      setIsLoggingOut(false);
+    }
+  }, [audioPlayer, isLoggingOut]);
+
   const handleBackToTop = () => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { duration: 1.6 });
@@ -122,7 +158,7 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
         className="fixed top-0 inset-x-0 h-[2px] bg-gradient-to-l from-aged-gold via-gold-shimmer to-muted-burgundy z-50 pointer-events-none"
       />
 
-      {/* Single shared <audio> element for personal voice message */}
+      {/* Single shared <audio> element for personal voice message (loaded only after auth) */}
       {audioPlayer.hasAudio && (
         <audio
           ref={audioPlayer.audioElRef}
@@ -145,8 +181,8 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
         {step === 'love-question' && (
           <LoveGate
             key="step-love-question"
-            couple={couple}
-            data={loveGate}
+            couple={publicGateData.coupleNames}
+            data={publicGateData.loveGate}
             onAccept={() => setStep('password')}
           />
         )}
@@ -154,17 +190,17 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
         {step === 'password' && (
           <PasswordGate
             key="step-password"
-            couple={couple}
-            data={passwordGate}
-            onUnlock={() => setStep('intro')}
+            couple={publicGateData.coupleNames}
+            data={publicGateData.passwordGate}
+            onUnlock={handlePasswordUnlock}
           />
         )}
 
-        {step === 'intro' && (
+        {step === 'intro' && websiteData && (
           <RomanticIntroScreen
             key="step-intro"
-            couple={couple}
-            data={romanticIntro}
+            couple={websiteData.couple}
+            data={websiteData.romanticIntro}
             onContinue={() => {
               audioPlayer.startFromInteraction();
               setStep('main');
@@ -174,7 +210,7 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
         )}
       </AnimatePresence>
 
-      {/* Subtle floating voice-note control when personal audio is configured */}
+      {/* Subtle floating voice-note control */}
       {isMainVisible && audioPlayer.hasAudio && (
         <button
           type="button"
@@ -193,75 +229,82 @@ export function WebsiteTemplate({ data }: WebsiteTemplateProps) {
         </button>
       )}
 
+      {/* Subtle lock / logout control */}
       {isMainVisible && (
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          aria-label="قفل الموقع وتسجيل الخروج"
+          title="تسجيل الخروج"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-aged-gold/35 bg-espresso-brown/80 backdrop-blur-md text-aged-gold/90 font-label text-xs shadow-lg cursor-pointer hover:border-aged-gold hover:text-antique-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold disabled:opacity-60"
+        >
+          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>قفل</span>
+        </button>
+      )}
+
+      {isMainVisible && websiteData && (
         <main className="relative z-10 w-full">
-          {/* 01 · Z-Axis Depth Tunnel */}
-          {sections.opening.enabled && (
+          {websiteData.sections.opening.enabled && (
             <OpeningTunnel
-              id={sections.opening.id}
-              couple={couple}
-              data={sections.opening.data}
+              id={websiteData.sections.opening.id}
+              couple={websiteData.couple}
+              data={websiteData.sections.opening.data}
             />
           )}
 
-          {/* 02 · Prominent Relationship Counter near the top */}
-          {sections.counter.enabled && (
+          {websiteData.sections.counter.enabled && (
             <BeginningCounter
-              id={sections.counter.id}
-              couple={couple}
-              data={sections.counter.data}
+              id={websiteData.sections.counter.id}
+              couple={websiteData.couple}
+              data={websiteData.sections.counter.data}
             />
           )}
 
-          {/* 03 · Editorial "Our First Month" B&W Polaroid + Red Ink */}
-          {sections.firstMonth.enabled && (
+          {websiteData.sections.firstMonth.enabled && (
             <FirstMonthScrapbook
-              id={sections.firstMonth.id}
-              couple={couple}
-              data={sections.firstMonth.data}
+              id={websiteData.sections.firstMonth.id}
+              couple={websiteData.couple}
+              data={websiteData.sections.firstMonth.data}
             />
           )}
 
-          {/* 04 · Vertical Alternating Editorial Memories Gallery */}
-          {sections.memories.enabled && (
+          {websiteData.sections.memories.enabled && (
             <MemoriesGalleryVertical
-              id={sections.memories.id}
-              data={sections.memories.data}
+              id={websiteData.sections.memories.id}
+              data={websiteData.sections.memories.data}
             />
           )}
 
-          {/* 05 · B&W Backdrop + Torn Spiral Notebook + Taped Polaroid */}
-          {sections.tornNote.enabled && (
+          {websiteData.sections.tornNote.enabled && (
             <TornNoteCollage
-              id={sections.tornNote.id}
-              data={sections.tornNote.data}
+              id={websiteData.sections.tornNote.id}
+              data={websiteData.sections.tornNote.data}
             />
           )}
 
-          {/* 06 · 3D Wax-Seal Envelope + Ruled Notebook Letter */}
-          {sections.envelope.enabled && (
+          {websiteData.sections.envelope.enabled && (
             <Envelope3D
-              id={sections.envelope.id}
-              couple={couple}
-              data={sections.envelope.data}
+              id={websiteData.sections.envelope.id}
+              couple={websiteData.couple}
+              data={websiteData.sections.envelope.data}
             />
           )}
 
-          {/* 07 · Deep Burgundy Editorial + Tilted 3D Photo-Booth Strip */}
-          {sections.photoStrip.enabled && (
+          {websiteData.sections.photoStrip.enabled && (
             <BurgundyPhotoStrip
-              id={sections.photoStrip.id}
-              couple={couple}
-              data={sections.photoStrip.data}
+              id={websiteData.sections.photoStrip.id}
+              couple={websiteData.couple}
+              data={websiteData.sections.photoStrip.data}
             />
           )}
 
-          {/* 08 · Future Note & Personal Voice Message */}
-          {sections.future.enabled && (
+          {websiteData.sections.future.enabled && (
             <FutureOutro
-              id={sections.future.id}
-              couple={couple}
-              data={sections.future.data}
+              id={websiteData.sections.future.id}
+              couple={websiteData.couple}
+              data={websiteData.sections.future.data}
               audioPlayer={audioPlayer}
               onBackToTop={handleBackToTop}
             />

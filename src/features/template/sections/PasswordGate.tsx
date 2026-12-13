@@ -6,9 +6,9 @@ import { ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
 import type { CoupleProfile, PasswordGateData } from '../types/template.types';
 
 interface PasswordGateProps {
-  couple: CoupleProfile;
+  couple: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
   data: PasswordGateData;
-  onUnlock: () => void;
+  onUnlock: () => Promise<void> | void;
 }
 
 export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
@@ -33,7 +33,7 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
 
       const result = (await response.json()) as { valid?: boolean; error?: string };
       if (response.ok && result.valid) {
-        onUnlock();
+        await onUnlock();
         return;
       }
       setError(result.error || data.errorMessage);

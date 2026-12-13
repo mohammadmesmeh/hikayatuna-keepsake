@@ -32,6 +32,9 @@ Create `.env.local` at the project root (already ignored by `.gitignore`):
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 NEXT_PUBLIC_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY="YOUR_ANON_OR_PUBLISHABLE_KEY"
+SESSION_SECRET="REPLACE_WITH_32_PLUS_RANDOM_CHARACTERS"
+# Server-only: required when using Private Storage buckets (`memories`, `audio`) for Signed URLs
+SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVICE_ROLE_KEY"
 ```
 
 ---

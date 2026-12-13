@@ -6,7 +6,7 @@ import { Heart } from 'lucide-react';
 import type { CoupleProfile, LoveGateData } from '../types/template.types';
 
 interface LoveGateProps {
-  couple: CoupleProfile;
+  couple: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
   data: LoveGateData;
   onAccept: () => void;
 }

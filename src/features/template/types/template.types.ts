@@ -155,6 +155,13 @@ export interface FutureSectionData {
   replayLabel: string;
 }
 
+export interface PublicGateData {
+  metadata: WebsiteMetadata;
+  coupleNames: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
+  loveGate: LoveGateData;
+  passwordGate: PasswordGateData;
+}
+
 export interface WebsiteTemplateData {
   templateId: string;
   metadata: WebsiteMetadata;

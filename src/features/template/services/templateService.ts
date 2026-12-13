@@ -1,45 +1,63 @@
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
 import { DEFAULT_WEBSITE_DATA } from '../data/defaultTemplateData';
-import type { MemoryItem, WebsiteTemplateData } from '../types/template.types';
+import type { MemoryItem, PublicGateData, WebsiteTemplateData } from '../types/template.types';
 
 type PublicSiteSettings = Database['public']['Views']['public_site_settings']['Row'];
 type MemoryRow = Database['public']['Tables']['memories']['Row'];
 type AudioMessageRow = Database['public']['Tables']['audio_messages']['Row'];
 type SectionRow = Database['public']['Tables']['website_sections']['Row'];
 
-function resolveStoragePublicUrl(
-  supabaseUrl: string,
+const SIGNED_URL_TTL_SECONDS = 3600; // 1 hour
+
+async function resolvePrivateMediaUrl(
   bucket: 'memories' | 'audio',
   path: string | null,
-): string {
+): Promise<string> {
   if (!path) return '';
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('/')) {
     return path;
   }
+
   const cleanPath = path.replace(/^\/+/, '');
-  return `${supabaseUrl}/storage/v1/object/public/${bucket}/${cleanPath}`;
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return '';
+  }
+
+  const { data, error } = await admin.storage
+    .from(bucket)
+    .createSignedUrl(cleanPath, SIGNED_URL_TTL_SECONDS);
+
+  if (error || !data?.signedUrl) {
+    return '';
+  }
+
+  return data.signedUrl;
 }
 
-function mapMemories(rows: MemoryRow[] | null, supabaseUrl: string): readonly MemoryItem[] {
+async function mapMemories(rows: MemoryRow[] | null): Promise<readonly MemoryItem[]> {
   if (!rows || rows.length === 0) {
     return DEFAULT_WEBSITE_DATA.sections.memories.data.items;
   }
 
-  return rows.map((row, index) => ({
-    id: row.id,
-    number: row.memory_number ?? String(index + 1).padStart(2, '0'),
-    title: row.title ?? undefined,
-    date: row.date_label ?? undefined,
-    note: row.note ?? undefined,
-    romanticMessage: row.romantic_message ?? undefined,
-    media: {
-      id: `memory-media-${row.id}`,
-      src: resolveStoragePublicUrl(supabaseUrl, 'memories', row.image_path),
-      alt: row.image_alt || row.title || 'ذكرى',
-      fallbackLabel: row.title ?? undefined,
-    },
-  }));
+  return Promise.all(
+    rows.map(async (row, index) => ({
+      id: row.id,
+      number: row.memory_number ?? String(index + 1).padStart(2, '0'),
+      title: row.title ?? undefined,
+      date: row.date_label ?? undefined,
+      note: row.note ?? undefined,
+      romanticMessage: row.romantic_message ?? undefined,
+      media: {
+        id: `memory-media-${row.id}`,
+        src: await resolvePrivateMediaUrl('memories', row.image_path),
+        alt: row.image_alt || row.title || 'ذكرى',
+        fallbackLabel: row.title ?? undefined,
+      },
+    })),
+  );
 }
 
 function applySectionOverrides(
@@ -64,18 +82,85 @@ function applySectionOverrides(
 }
 
 /**
- * Resolves template data from Supabase when configured, gracefully falling
- * back to `DEFAULT_WEBSITE_DATA` whenever env vars are missing or queries fail.
+ * Returns ONLY public gate labels (LoveGate + PasswordGate) for unauthenticated visitors.
+ * Contains zero private memories, letters, dates, or media URLs.
+ */
+export async function getPublicGateData(): Promise<PublicGateData> {
+  const defaultGate: PublicGateData = {
+    metadata: DEFAULT_WEBSITE_DATA.metadata,
+    coupleNames: {
+      groomNameEn: DEFAULT_WEBSITE_DATA.couple.groomNameEn,
+      brideNameEn: DEFAULT_WEBSITE_DATA.couple.brideNameEn,
+    },
+    loveGate: DEFAULT_WEBSITE_DATA.loveGate,
+    passwordGate: DEFAULT_WEBSITE_DATA.passwordGate,
+  };
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return defaultGate;
+  }
+
+  try {
+    const { data: settings } = await supabase
+      .from('public_site_settings')
+      .select(
+        'site_title, site_description, groom_name_en, bride_name_en, love_gate_question, love_gate_accept_label, love_gate_decline_label, love_gate_hints, password_gate_eyebrow, password_gate_title, password_gate_subtitle, password_gate_placeholder, password_gate_submit_label, password_gate_error_message',
+      )
+      .limit(1)
+      .maybeSingle();
+
+    if (!settings) {
+      return defaultGate;
+    }
+
+    return {
+      metadata: {
+        title: settings.site_title ?? defaultGate.metadata.title,
+        description: settings.site_description ?? defaultGate.metadata.description,
+        locale: 'ar',
+        direction: 'rtl',
+      },
+      coupleNames: {
+        groomNameEn: settings.groom_name_en ?? defaultGate.coupleNames.groomNameEn,
+        brideNameEn: settings.bride_name_en ?? defaultGate.coupleNames.brideNameEn,
+      },
+      loveGate: {
+        question: settings.love_gate_question ?? defaultGate.loveGate.question,
+        acceptLabel: settings.love_gate_accept_label ?? defaultGate.loveGate.acceptLabel,
+        declineLabel: settings.love_gate_decline_label ?? defaultGate.loveGate.declineLabel,
+        hints:
+          settings.love_gate_hints && settings.love_gate_hints.length > 0
+            ? settings.love_gate_hints
+            : defaultGate.loveGate.hints,
+      },
+      passwordGate: {
+        eyebrow: settings.password_gate_eyebrow ?? defaultGate.passwordGate.eyebrow,
+        title: settings.password_gate_title ?? defaultGate.passwordGate.title,
+        subtitle: settings.password_gate_subtitle ?? defaultGate.passwordGate.subtitle,
+        placeholder: settings.password_gate_placeholder ?? defaultGate.passwordGate.placeholder,
+        submitLabel: settings.password_gate_submit_label ?? defaultGate.passwordGate.submitLabel,
+        checkingLabel: defaultGate.passwordGate.checkingLabel,
+        errorMessage:
+          settings.password_gate_error_message ?? defaultGate.passwordGate.errorMessage,
+      },
+    };
+  } catch {
+    return defaultGate;
+  }
+}
+
+/**
+ * Resolves full private template data for authenticated visitors only.
+ * Always verify `hasValidSession()` on the server before calling this function.
  */
 export async function getWebsiteTemplateData(
   slug?: string,
 ): Promise<WebsiteTemplateData> {
   void slug;
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '';
   const supabase = await createSupabaseServerClient();
-
-  if (!supabase || !supabaseUrl) {
+  if (!supabase) {
     return DEFAULT_WEBSITE_DATA;
   }
 
@@ -103,10 +188,10 @@ export async function getWebsiteTemplateData(
     const audioRow = audioRes.data as AudioMessageRow | null;
 
     const mergedSections = applySectionOverrides(DEFAULT_WEBSITE_DATA.sections, sectionRows);
-    const mappedMemories = mapMemories(memoryRows, supabaseUrl);
+    const mappedMemories = await mapMemories(memoryRows);
 
     const audioUrl = audioRow?.storage_path
-      ? resolveStoragePublicUrl(supabaseUrl, 'audio', audioRow.storage_path)
+      ? await resolvePrivateMediaUrl('audio', audioRow.storage_path)
       : DEFAULT_WEBSITE_DATA.sections.future.data.audio.url;
 
     return {
