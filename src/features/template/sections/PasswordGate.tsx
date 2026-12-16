@@ -7,6 +7,7 @@ import { deriveKeysFromPassword } from '@/lib/crypto/e2ee';
 import type { CoupleProfile, PasswordGateData } from '../types/template.types';
 
 interface PasswordGateProps {
+  siteId?: string;
   couple: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
   data: PasswordGateData;
   e2eeEnabled?: boolean;
@@ -15,6 +16,7 @@ interface PasswordGateProps {
 }
 
 export function PasswordGate({
+  siteId,
   couple,
   data,
   e2eeEnabled = false,
@@ -47,7 +49,7 @@ export function PasswordGate({
       const response = await fetch('/api/verify-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyPayload),
+        body: JSON.stringify({ ...bodyPayload, siteId }),
       });
 
       const result = (await response.json()) as { valid?: boolean; error?: string };

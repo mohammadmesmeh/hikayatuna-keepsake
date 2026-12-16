@@ -99,6 +99,17 @@ export async function generateDek(): Promise<CryptoKey> {
   ]);
 }
 
+export async function exportDekJwk(dek: CryptoKey): Promise<JsonWebKey> {
+  return crypto.subtle.exportKey('jwk', dek);
+}
+
+export async function importDekJwk(jwk: JsonWebKey): Promise<CryptoKey> {
+  return crypto.subtle.importKey('jwk', jwk, { name: 'AES-GCM', length: 256 }, true, [
+    'encrypt',
+    'decrypt',
+  ]);
+}
+
 export async function wrapDek(dek: CryptoKey, wrappingKey: CryptoKey): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
   const wrapped = await crypto.subtle.wrapKey('raw', dek, wrappingKey, {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { hasValidOwnerSession } from '@/lib/auth/session';
+import { resolveSiteId } from '@/lib/config/sites';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 const MEMORY_MIME_TYPES = new Set([
@@ -48,10 +49,6 @@ function getExtensionFromMime(mime: string): string {
 }
 
 export async function POST(request: Request) {
-  if (!(await hasValidOwnerSession())) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   const admin = createSupabaseAdminClient();
   if (!admin) {
     return NextResponse.json(
@@ -65,6 +62,16 @@ export async function POST(request: Request) {
 
   try {
     const formData = await request.formData();
+    const rawSiteId = formData.get('siteId');
+    const siteId = resolveSiteId(typeof rawSiteId === 'string' ? rawSiteId : undefined);
+    if (!siteId) {
+      return NextResponse.json({ error: 'Invalid siteId' }, { status: 400 });
+    }
+
+    if (!(await hasValidOwnerSession(siteId))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const bucket = formData.get('bucket');
     const file = formData.get('file');
     const oldPath = formData.get('oldPath');
@@ -105,7 +112,7 @@ export async function POST(request: Request) {
     }
 
     const ext = getExtensionFromMime(file.type);
-    const storagePath = `${Date.now()}-${randomUUID()}.${ext}`;
+    const storagePath = `${siteId}/${Date.now()}-${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, buffer, {

@@ -3,14 +3,14 @@ import { NextResponse } from 'next/server';
 import {
   createOwnerSessionToken,
   createSessionToken,
+  getOwnerSessionCookieName,
+  getSessionCookieName,
   getSessionCookieOptions,
-  OWNER_SESSION_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
 } from '@/lib/auth/session';
+import { getInitialOwnerPasswordForSite, resolveSiteId } from '@/lib/config/sites';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const DEFAULT_DEMO_PASSWORD = process.env.SITE_DEMO_PASSWORD ?? 'My Love';
-const OWNER_EDIT_PASSWORD = process.env.OWNER_EDIT_PASSWORD?.trim() ?? '';
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_ATTEMPTS = 8;
 const MAX_PASSWORD_LENGTH = 128;
@@ -57,19 +57,19 @@ function safeCompareExact(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
-function buildAuthenticatedResponse(isOwner: boolean) {
-  const token = createSessionToken();
+function buildAuthenticatedResponse(siteId: string, isOwner: boolean) {
+  const token = createSessionToken(siteId);
   const response = NextResponse.json({ valid: true, isOwner }, { status: 200 });
-  response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+  response.cookies.set(getSessionCookieName(siteId), token, getSessionCookieOptions());
 
   if (isOwner) {
     response.cookies.set(
-      OWNER_SESSION_COOKIE_NAME,
-      createOwnerSessionToken(),
+      getOwnerSessionCookieName(siteId),
+      createOwnerSessionToken(siteId),
       getSessionCookieOptions(),
     );
   } else {
-    response.cookies.set(OWNER_SESSION_COOKIE_NAME, '', getSessionCookieOptions(0));
+    response.cookies.set(getOwnerSessionCookieName(siteId), '', getSessionCookieOptions(0));
   }
 
   return response;
@@ -91,7 +91,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as { password?: unknown; authKey?: unknown };
+    const body = (await request.json()) as {
+      password?: unknown;
+      authKey?: unknown;
+      siteId?: unknown;
+    };
+    const siteId = resolveSiteId(typeof body.siteId === 'string' ? body.siteId : undefined);
+    if (!siteId) {
+      return NextResponse.json({ valid: false }, { status: 400 });
+    }
+
     const passwordAttempt = typeof body.password === 'string' ? body.password : '';
     const authKeyAttempt = typeof body.authKey === 'string' ? body.authKey : '';
     const attempt = authKeyAttempt.trim() || passwordAttempt;
@@ -100,11 +109,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ valid: false }, { status: 200 });
     }
 
+    const initialOwnerKey = getInitialOwnerPasswordForSite(siteId);
+
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       const { data: gateStatus } = await supabase
         .from('public_site_settings')
         .select('e2ee_enabled, owner_password_configured')
+        .eq('template_id', siteId)
         .limit(1)
         .maybeSingle();
 
@@ -115,17 +127,18 @@ export async function POST(request: Request) {
       if (ownerConfigured) {
         const { data: ownerValid, error: ownerErr } = await supabase.rpc(
           'verify_owner_password',
-          { attempt },
+          { attempt, target_site_id: siteId },
         );
         if (!ownerErr && ownerValid === true) {
-          return buildAuthenticatedResponse(true);
+          return buildAuthenticatedResponse(siteId, true);
         }
-      } else if (OWNER_EDIT_PASSWORD && safeCompareExact(attempt, OWNER_EDIT_PASSWORD)) {
-        return buildAuthenticatedResponse(true);
+      } else if (initialOwnerKey && safeCompareExact(attempt, initialOwnerKey)) {
+        return buildAuthenticatedResponse(siteId, true);
       }
 
       const { data, error } = await supabase.rpc('verify_site_password', {
         attempt,
+        target_site_id: siteId,
       });
 
       if (error || typeof data !== 'boolean') {
@@ -136,12 +149,12 @@ export async function POST(request: Request) {
         return NextResponse.json({ valid: false }, { status: 200 });
       }
 
-      return buildAuthenticatedResponse(false);
+      return buildAuthenticatedResponse(siteId, false);
     }
 
     // Static demo mode before Supabase is connected
-    if (OWNER_EDIT_PASSWORD && safeCompareExact(attempt, OWNER_EDIT_PASSWORD)) {
-      return buildAuthenticatedResponse(true);
+    if (initialOwnerKey && safeCompareExact(attempt, initialOwnerKey)) {
+      return buildAuthenticatedResponse(siteId, true);
     }
 
     const valid = safeCompareStrings(attempt, DEFAULT_DEMO_PASSWORD);
@@ -149,7 +162,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ valid: false }, { status: 200 });
     }
 
-    return buildAuthenticatedResponse(false);
+    return buildAuthenticatedResponse(siteId, false);
   } catch {
     return NextResponse.json({ valid: false }, { status: 400 });
   }

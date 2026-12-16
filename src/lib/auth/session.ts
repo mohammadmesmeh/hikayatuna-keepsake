@@ -1,13 +1,27 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
+import { PRIMARY_SITE_ID } from '@/lib/config/sites';
 
 export const SESSION_COOKIE_NAME = 'hikayatuna_session';
 export const OWNER_SESSION_COOKIE_NAME = 'hikayatuna_owner_session';
-export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+export const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours (1 day)
+
+export function getSessionCookieName(siteId: string = PRIMARY_SITE_ID): string {
+  return siteId === PRIMARY_SITE_ID
+    ? SESSION_COOKIE_NAME
+    : `${SESSION_COOKIE_NAME}_${siteId.replace(/[^a-z0-9_-]/gi, '_')}`;
+}
+
+export function getOwnerSessionCookieName(siteId: string = PRIMARY_SITE_ID): string {
+  return siteId === PRIMARY_SITE_ID
+    ? OWNER_SESSION_COOKIE_NAME
+    : `${OWNER_SESSION_COOKIE_NAME}_${siteId.replace(/[^a-z0-9_-]/gi, '_')}`;
+}
 
 interface SessionPayload {
   v: 1;
   role: 'visitor' | 'owner';
+  siteId?: string;
   iat: number;
   exp: number;
 }
@@ -32,7 +46,11 @@ function signPayload(encodedPayload: string, secret: string): string {
   return createHmac('sha256', secret).update(encodedPayload).digest('base64url');
 }
 
-function createSignedToken(role: 'visitor' | 'owner', nowMs: number = Date.now()): string {
+function createSignedToken(
+  role: 'visitor' | 'owner',
+  siteId: string = PRIMARY_SITE_ID,
+  nowMs: number = Date.now(),
+): string {
   const secret = getSessionSecret();
   if (!secret) {
     throw new Error('SESSION_SECRET is not configured');
@@ -42,6 +60,7 @@ function createSignedToken(role: 'visitor' | 'owner', nowMs: number = Date.now()
   const payload: SessionPayload = {
     v: 1,
     role,
+    siteId,
     iat,
     exp: iat + SESSION_TTL_SECONDS,
   };
@@ -51,17 +70,24 @@ function createSignedToken(role: 'visitor' | 'owner', nowMs: number = Date.now()
   return `${encoded}.${signature}`;
 }
 
-export function createSessionToken(nowMs: number = Date.now()): string {
-  return createSignedToken('visitor', nowMs);
+export function createSessionToken(
+  siteId: string = PRIMARY_SITE_ID,
+  nowMs: number = Date.now(),
+): string {
+  return createSignedToken('visitor', siteId, nowMs);
 }
 
-export function createOwnerSessionToken(nowMs: number = Date.now()): string {
-  return createSignedToken('owner', nowMs);
+export function createOwnerSessionToken(
+  siteId: string = PRIMARY_SITE_ID,
+  nowMs: number = Date.now(),
+): string {
+  return createSignedToken('owner', siteId, nowMs);
 }
 
 function verifySignedToken(
   token: string | undefined,
   expectedRole?: 'visitor' | 'owner',
+  expectedSiteId: string = PRIMARY_SITE_ID,
   nowMs: number = Date.now(),
 ): boolean {
   if (!token) return false;
@@ -99,6 +125,11 @@ function verifySignedToken(
       return false;
     }
 
+    const tokenSiteId = parsed.siteId ?? PRIMARY_SITE_ID;
+    if (tokenSiteId !== expectedSiteId) {
+      return false;
+    }
+
     const nowSec = Math.floor(nowMs / 1000);
     return nowSec < parsed.exp;
   } catch {
@@ -106,28 +137,33 @@ function verifySignedToken(
   }
 }
 
-export function verifySessionToken(token: string | undefined, nowMs: number = Date.now()): boolean {
-  return verifySignedToken(token, undefined, nowMs);
+export function verifySessionToken(
+  token: string | undefined,
+  expectedSiteId: string = PRIMARY_SITE_ID,
+  nowMs: number = Date.now(),
+): boolean {
+  return verifySignedToken(token, undefined, expectedSiteId, nowMs);
 }
 
 export function verifyOwnerSessionToken(
   token: string | undefined,
+  expectedSiteId: string = PRIMARY_SITE_ID,
   nowMs: number = Date.now(),
 ): boolean {
-  return verifySignedToken(token, 'owner', nowMs);
+  return verifySignedToken(token, 'owner', expectedSiteId, nowMs);
 }
 
-export async function hasValidSession(): Promise<boolean> {
+export async function hasValidSession(siteId: string = PRIMARY_SITE_ID): Promise<boolean> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const token = cookieStore.get(getSessionCookieName(siteId))?.value;
+  return verifySessionToken(token, siteId);
 }
 
-export async function hasValidOwnerSession(): Promise<boolean> {
+export async function hasValidOwnerSession(siteId: string = PRIMARY_SITE_ID): Promise<boolean> {
   const cookieStore = await cookies();
-  const visitorToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const ownerToken = cookieStore.get(OWNER_SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(visitorToken) && verifyOwnerSessionToken(ownerToken);
+  const visitorToken = cookieStore.get(getSessionCookieName(siteId))?.value;
+  const ownerToken = cookieStore.get(getOwnerSessionCookieName(siteId))?.value;
+  return verifySessionToken(visitorToken, siteId) && verifyOwnerSessionToken(ownerToken, siteId);
 }
 
 export function getSessionCookieOptions(maxAge: number = SESSION_TTL_SECONDS) {

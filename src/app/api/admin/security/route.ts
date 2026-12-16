@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { hasValidOwnerSession } from '@/lib/auth/session';
+import { PRIMARY_SITE_ID, resolveSiteId } from '@/lib/config/sites';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 interface SecurityPayload {
+  siteId?: unknown;
   kdfSalt?: unknown;
   wrappedDekOwner?: unknown;
   wrappedDekVisitor?: unknown;
@@ -12,20 +14,25 @@ interface SecurityPayload {
 }
 
 export async function POST(request: Request) {
-  if (!(await hasValidOwnerSession())) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
-    return NextResponse.json(
-      { error: 'مفتاح SUPABASE_SERVICE_ROLE_KEY غير مضاف في .env.local.' },
-      { status: 503 },
-    );
-  }
-
   try {
     const body = (await request.json()) as SecurityPayload;
+    const siteId = resolveSiteId(typeof body.siteId === 'string' ? body.siteId : undefined);
+    if (!siteId) {
+      return NextResponse.json({ error: 'Invalid siteId' }, { status: 400 });
+    }
+
+    if (!(await hasValidOwnerSession(siteId))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const admin = createSupabaseAdminClient();
+    if (!admin) {
+      return NextResponse.json(
+        { error: 'مفتاح SUPABASE_SERVICE_ROLE_KEY غير مضاف في .env.local.' },
+        { status: 503 },
+      );
+    }
+
     const kdfSalt = typeof body.kdfSalt === 'string' ? body.kdfSalt.trim() : '';
     const wrappedDekOwner =
       typeof body.wrappedDekOwner === 'string' ? body.wrappedDekOwner.trim() : '';
@@ -61,7 +68,7 @@ export async function POST(request: Request) {
     const { error: updateErr } = await admin
       .from('site_settings')
       .update(updateFields)
-      .not('id', 'is', null);
+      .eq('template_id', siteId);
 
     if (updateErr) {
       return NextResponse.json({ error: updateErr.message }, { status: 500 });
@@ -70,6 +77,7 @@ export async function POST(request: Request) {
     if (ownerAuthKey) {
       const { error: ownerErr } = await admin.rpc('set_owner_password', {
         new_password: ownerAuthKey,
+        target_site_id: siteId,
       });
       if (ownerErr) {
         return NextResponse.json({ error: ownerErr.message }, { status: 500 });
@@ -79,14 +87,14 @@ export async function POST(request: Request) {
     if (visitorAuthKey) {
       const { error: visitorErr } = await admin.rpc('set_site_password', {
         new_password: visitorAuthKey,
+        target_site_id: siteId,
       });
       if (visitorErr) {
         return NextResponse.json({ error: visitorErr.message }, { status: 500 });
       }
     }
 
-    // Clear plaintext leftovers when encryptedPayload is committed
-    if (encryptedPayload) {
+    if (encryptedPayload && siteId === PRIMARY_SITE_ID) {
       await Promise.all([
         admin.from('website_sections').update({ content: {} }).not('id', 'is', null),
         admin.from('memories').delete().not('id', 'is', null),

@@ -80,6 +80,7 @@ export function sanitizeTemplateDataForEncryption(data: WebsiteTemplateData): We
 }
 
 interface OwnerSecurityModalProps {
+  siteId?: string;
   e2eeEnabled: boolean;
   ownerPasswordConfigured: boolean;
   existingSalt: string | null;
@@ -99,6 +100,7 @@ interface OwnerSecurityModalProps {
 }
 
 export function OwnerSecurityModal({
+  siteId,
   e2eeEnabled,
   ownerPasswordConfigured,
   existingSalt,
@@ -188,6 +190,7 @@ export function OwnerSecurityModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          siteId,
           kdfSalt,
           wrappedDekOwner,
           wrappedDekVisitor,

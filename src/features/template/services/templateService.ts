@@ -1,3 +1,4 @@
+import { PRIMARY_SITE_ID } from '@/lib/config/sites';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
@@ -260,7 +261,9 @@ function resolveSectionsMedia(
  * Returns ONLY public gate labels (LoveGate + PasswordGate) for unauthenticated visitors.
  * Contains zero private memories, letters, dates, or media URLs.
  */
-export async function getPublicGateData(): Promise<PublicGateData> {
+export async function getPublicGateData(
+  siteId: string = PRIMARY_SITE_ID,
+): Promise<PublicGateData> {
   const defaultGate: PublicGateData = {
     metadata: DEFAULT_WEBSITE_DATA.metadata,
     coupleNames: {
@@ -283,6 +286,7 @@ export async function getPublicGateData(): Promise<PublicGateData> {
     const { data: settings, error } = await supabase
       .from('public_site_settings')
       .select('*')
+      .eq('template_id', siteId)
       .limit(1)
       .maybeSingle();
 
@@ -340,7 +344,8 @@ export async function getPublicGateData(): Promise<PublicGateData> {
  * Always verify `hasValidSession()` on the server before calling this function.
  */
 export async function getE2EEEncryptedPackage(
-  isOwner: boolean,
+  siteId: string = PRIMARY_SITE_ID,
+  isOwner: boolean = false,
 ): Promise<E2EEEncryptedPackage | null> {
   const admin = createSupabaseAdminClient();
   if (!admin) return null;
@@ -349,6 +354,7 @@ export async function getE2EEEncryptedPackage(
     const { data: settings, error } = await admin
       .from('site_settings')
       .select('e2ee_enabled, kdf_salt, wrapped_dek_owner, wrapped_dek_visitor, encrypted_payload')
+      .eq('template_id', siteId)
       .limit(1)
       .maybeSingle();
 
@@ -359,18 +365,29 @@ export async function getE2EEEncryptedPackage(
     const wrappedDek = isOwner ? settings.wrapped_dek_owner : settings.wrapped_dek_visitor;
     if (!wrappedDek) return null;
 
-    const [memoriesList, audioList] = await Promise.all([
-      admin.storage.from('memories').list('', { limit: 100 }),
-      admin.storage.from('audio').list('', { limit: 20 }),
+    const listSiteObjects = async (bucket: 'memories' | 'audio'): Promise<string[]> => {
+      const folderRes = await admin.storage.from(bucket).list(siteId, { limit: 100 });
+      const folderPaths = (folderRes.data ?? [])
+        .filter((item) => Boolean(item.name && !item.name.startsWith('.') && item.id))
+        .map((item) => `${siteId}/${item.name}`);
+
+      if (siteId !== PRIMARY_SITE_ID) {
+        return folderPaths;
+      }
+
+      // Primary site also includes legacy root-level files uploaded before multi-site folders
+      const rootRes = await admin.storage.from(bucket).list('', { limit: 100 });
+      const rootPaths = (rootRes.data ?? [])
+        .filter((item) => Boolean(item.name && !item.name.startsWith('.') && item.id))
+        .map((item) => item.name);
+
+      return [...folderPaths, ...rootPaths];
+    };
+
+    const [memoryPaths, audioPaths] = await Promise.all([
+      listSiteObjects('memories'),
+      listSiteObjects('audio'),
     ]);
-
-    const memoryPaths = (memoriesList.data ?? [])
-      .map((item) => item.name)
-      .filter((name) => Boolean(name && !name.startsWith('.')));
-
-    const audioPaths = (audioList.data ?? [])
-      .map((item) => item.name)
-      .filter((name) => Boolean(name && !name.startsWith('.')));
 
     const [memorySignedMap, audioSignedMap] = await Promise.all([
       resolveBatchPrivateMediaUrls('memories', memoryPaths),
@@ -408,19 +425,18 @@ export async function getE2EEEncryptedPackage(
  * Always verify `hasValidSession()` on the server before calling this function.
  */
 export async function getWebsiteTemplateData(
-  slug?: string,
+  siteId: string = PRIMARY_SITE_ID,
   options?: { includeDrafts?: boolean },
 ): Promise<WebsiteTemplateData> {
-  void slug;
-
   const includeDrafts = Boolean(options?.includeDrafts);
   const supabase = createSupabaseAdminClient() ?? (await createSupabaseServerClient());
 
   if (!supabase) {
-    return DEFAULT_WEBSITE_DATA;
+    return { ...DEFAULT_WEBSITE_DATA, templateId: siteId };
   }
 
   try {
+    const isPrimary = siteId === PRIMARY_SITE_ID;
     const memoriesQuery = supabase
       .from('memories')
       .select('*')
@@ -439,10 +455,12 @@ export async function getWebsiteTemplateData(
       : audioQuery.eq('is_enabled', true);
 
     const [settingsRes, sectionsRes, memoriesRes, audioRes] = await Promise.all([
-      supabase.from('public_site_settings').select('*').limit(1).maybeSingle(),
-      supabase.from('website_sections').select('*').order('sort_order', { ascending: true }),
-      filteredMemoriesQuery,
-      filteredAudioQuery.maybeSingle(),
+      supabase.from('public_site_settings').select('*').eq('template_id', siteId).limit(1).maybeSingle(),
+      isPrimary
+        ? supabase.from('website_sections').select('*').order('sort_order', { ascending: true })
+        : Promise.resolve({ data: null }),
+      isPrimary ? filteredMemoriesQuery : Promise.resolve({ data: null }),
+      isPrimary ? filteredAudioQuery.maybeSingle() : Promise.resolve({ data: null }),
     ]);
 
     const settings = settingsRes.data as PublicSiteSettings | null;

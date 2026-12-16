@@ -7,6 +7,7 @@ import {
   type WebsiteTemplateData,
 } from '@/features/template/types/template.types';
 import { hasValidOwnerSession } from '@/lib/auth/session';
+import { PRIMARY_SITE_ID, resolveSiteId } from '@/lib/config/sites';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import type { Json } from '@/lib/supabase/types';
 
@@ -31,10 +32,6 @@ function isUuid(value: string): boolean {
 }
 
 export async function PUT(request: Request) {
-  if (!(await hasValidOwnerSession())) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   const admin = createSupabaseAdminClient();
   if (!admin) {
     return NextResponse.json(
@@ -48,10 +45,20 @@ export async function PUT(request: Request) {
 
   try {
     const payload = (await request.json()) as {
+      siteId?: unknown;
       data?: WebsiteTemplateData;
       encryptedPayload?: unknown;
       newVisitorPassword?: unknown;
     };
+
+    const siteId = resolveSiteId(typeof payload.siteId === 'string' ? payload.siteId : undefined);
+    if (!siteId) {
+      return NextResponse.json({ error: 'Invalid siteId' }, { status: 400 });
+    }
+
+    if (!(await hasValidOwnerSession(siteId))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const encryptedPayload =
       typeof payload.encryptedPayload === 'string' ? payload.encryptedPayload.trim() : '';
@@ -60,7 +67,7 @@ export async function PUT(request: Request) {
       const { error: encErr } = await admin
         .from('site_settings')
         .update({ encrypted_payload: encryptedPayload })
-        .not('id', 'is', null);
+        .eq('template_id', siteId);
 
       if (encErr) {
         return NextResponse.json({ error: encErr.message }, { status: 500 });
@@ -84,7 +91,7 @@ export async function PUT(request: Request) {
     // 1. Upsert site_settings
     const { error: settingsError } = await admin.from('site_settings').upsert(
       {
-        template_id: data.templateId || 'hikayatuna-keepsake-v1',
+        template_id: siteId,
         site_title: data.metadata.title,
         site_description: data.metadata.description,
         locale: 'ar',
@@ -119,16 +126,21 @@ export async function PUT(request: Request) {
     if (newVisitorPassword) {
       const { error: passwordError } = await admin.rpc('set_site_password', {
         new_password: newVisitorPassword,
+        target_site_id: siteId,
       });
       if (passwordError) {
         return NextResponse.json(
           {
             error:
-              'تعذر تحديث كلمة مرور الزوار. تأكد من تشغيل 004_set_site_password_rpc.sql في Supabase SQL Editor.',
+              'تعذر تحديث كلمة مرور الزوار. تأكد من تشغيل SQL migrations في Supabase SQL Editor.',
           },
           { status: 500 },
         );
       }
+    }
+
+    if (siteId !== PRIMARY_SITE_ID) {
+      return NextResponse.json({ ok: true, websiteData: data }, { status: 200 });
     }
 
     // 2. Upsert website_sections with order and sanitized content

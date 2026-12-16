@@ -23,6 +23,7 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 };
 
 interface SectionInlineEditorProps {
+  siteId?: string;
   target: EditableTarget;
   data: WebsiteTemplateData;
   dek?: CryptoKey | null;
@@ -122,6 +123,7 @@ function clearMedia(media: WebsiteMedia): WebsiteMedia {
 }
 
 export function SectionInlineEditor({
+  siteId,
   target,
   data,
   dek = null,
@@ -523,6 +525,7 @@ export function SectionInlineEditor({
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="صورة اليسار"
@@ -538,6 +541,7 @@ export function SectionInlineEditor({
                   }
                 />
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="الصورة الوسطى"
@@ -555,6 +559,7 @@ export function SectionInlineEditor({
                   }
                 />
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="صورة اليمين"
@@ -624,6 +629,7 @@ export function SectionInlineEditor({
                 onChange={(v) => updateFirstMonth({ note: v })}
               />
               <MediaUploadField
+                siteId={siteId}
                 dek={dek}
                 bucket="memories"
                 label="صورة أول شهر"
@@ -758,6 +764,7 @@ export function SectionInlineEditor({
                     />
 
                     <MediaUploadField
+                      siteId={siteId}
                       dek={dek}
                       bucket="memories"
                       label="صورة الذكرى"
@@ -801,6 +808,7 @@ export function SectionInlineEditor({
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="الصورة المثبتة"
@@ -818,6 +826,7 @@ export function SectionInlineEditor({
                   }
                 />
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="صورة الخلفية"
@@ -928,6 +937,7 @@ export function SectionInlineEditor({
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="الصورة العلوية"
@@ -945,6 +955,7 @@ export function SectionInlineEditor({
                   }
                 />
                 <MediaUploadField
+                  siteId={siteId}
                   dek={dek}
                   bucket="memories"
                   label="الصورة السفلية"
@@ -988,6 +999,7 @@ export function SectionInlineEditor({
                 }
               />
               <MediaUploadField
+                siteId={siteId}
                 dek={dek}
                 bucket="audio"
                 label="الرسالة الصوتية الشخصية"
