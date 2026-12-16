@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
-import { createScrollScene, gsap } from '@/lib/motion';
+import { createScrollScene, gsap, prefersReducedMotion } from '@/lib/motion';
 import type { CoupleProfile, EnvelopeSectionData } from '../types/template.types';
 
 interface Envelope3DProps {
@@ -53,52 +53,73 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
     setIsOpened(true);
 
     timelineRef.current?.kill();
+
+    if (prefersReducedMotion()) {
+      gsap.set(sealRef.current, { opacity: 0, scale: 0.9 });
+      gsap.set(flapRef.current, { rotateX: 176, zIndex: 5 });
+      gsap.set(envelopeShellRef.current, { y: 110, rotateX: 0, rotateY: 0, opacity: 1 });
+      gsap.set(letterRef.current, { y: -36, scale: 1, opacity: 1, rotateX: 0 });
+      return;
+    }
+
     const tl = gsap.timeline();
     timelineRef.current = tl;
     tl.to(sealRef.current, {
-      scale: 1.35,
+      scale: 1.28,
       opacity: 0,
-      duration: 0.28,
+      duration: 0.25,
       ease: 'power2.out',
     })
       .to(
+        envelopeShellRef.current,
+        {
+          rotateX: 4,
+          rotateY: 0,
+          duration: 0.45,
+          ease: 'power2.out',
+        },
+        0,
+      )
+      .to(
         flapRef.current,
         {
-          rotateX: 175,
-          duration: 0.55,
-          ease: 'power2.inOut',
+          rotateX: 176,
+          duration: 0.6,
+          ease: 'power3.inOut',
         },
-        0.1,
+        0.08,
       )
-      .set(flapRef.current, { zIndex: 5 }, 0.35)
+      .set(flapRef.current, { zIndex: 5 }, 0.36)
       .to(
         envelopeShellRef.current,
         {
-          y: 120,
-          scale: 0.94,
-          opacity: 0.35,
-          duration: 0.6,
-          ease: 'power2.inOut',
+          y: 125,
+          scale: 0.96,
+          opacity: 1,
+          duration: 0.65,
+          ease: 'power3.out',
         },
         0.28,
       )
       .fromTo(
         letterRef.current,
         {
-          y: 110,
-          scale: 0.85,
+          y: 95,
+          scale: 0.86,
           opacity: 0,
-          rotateZ: -2,
+          rotateX: 14,
+          rotateZ: -1.5,
         },
         {
-          y: -16,
+          y: -44,
           scale: 1,
           opacity: 1,
+          rotateX: 0,
           rotateZ: 0,
-          duration: 0.7,
-          ease: 'power3.out',
+          duration: 0.78,
+          ease: 'back.out(1.2)',
         },
-        0.32,
+        0.34,
       );
   };
 
@@ -108,13 +129,23 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
     sealRef.current?.focus();
 
     timelineRef.current?.kill();
+
+    if (prefersReducedMotion()) {
+      gsap.set(letterRef.current, { y: 95, scale: 0.86, opacity: 0 });
+      gsap.set(envelopeShellRef.current, { y: 0, scale: 1, opacity: 1, rotateX: 6, rotateY: -3 });
+      gsap.set(flapRef.current, { rotateX: 0, zIndex: 25 });
+      gsap.set(sealRef.current, { scale: 1, opacity: 1 });
+      return;
+    }
+
     const tl = gsap.timeline();
     timelineRef.current = tl;
     tl.to(letterRef.current, {
-      y: 110,
-      scale: 0.85,
+      y: 95,
+      scale: 0.86,
       opacity: 0,
-      duration: 0.45,
+      rotateX: 12,
+      duration: 0.48,
       ease: 'power2.in',
     })
       .to(
@@ -123,30 +154,32 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
           y: 0,
           scale: 1,
           opacity: 1,
-          duration: 0.5,
-          ease: 'power2.out',
+          rotateX: 6,
+          rotateY: -3,
+          duration: 0.55,
+          ease: 'power3.out',
         },
-        0.15,
+        0.16,
       )
-      .set(flapRef.current, { zIndex: 25 }, 0.3)
+      .set(flapRef.current, { zIndex: 25 }, 0.32)
       .to(
         flapRef.current,
         {
           rotateX: 0,
-          duration: 0.5,
+          duration: 0.52,
           ease: 'power2.inOut',
         },
-        0.25,
+        0.26,
       )
       .to(
         sealRef.current,
         {
           scale: 1,
           opacity: 1,
-          duration: 0.35,
+          duration: 0.38,
           ease: 'back.out(1.7)',
         },
-        0.55,
+        0.56,
       );
   };
 
@@ -175,36 +208,74 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
 
       <main
         ref={stageRef}
-        className="relative z-20 flex-1 flex items-center justify-center py-8 perspective-1200"
+        style={{ perspective: '1400px' }}
+        className="relative z-20 flex-1 flex items-center justify-center py-12"
       >
-        <div className="relative w-full max-w-md sm:max-w-lg flex items-center justify-center preserve-3d min-h-[380px]">
-          <div ref={envelopeShellRef} className="relative w-full h-72 sm:h-80 preserve-3d">
-            <div className="absolute inset-0 rounded-xl bg-[#241712] border border-aged-gold/40 shadow-[0_36px_90px_rgba(0,0,0,0.78)]" />
+        <div className="relative w-full max-w-md sm:max-w-lg flex items-center justify-center preserve-3d min-h-[440px]">
+          <div
+            ref={envelopeShellRef}
+            style={{ transform: 'rotateX(6deg) rotateY(-3deg)', transformStyle: 'preserve-3d' }}
+            className="relative w-full h-72 sm:h-80 preserve-3d transition-shadow duration-500"
+          >
+            {/* Ambient 3D floor shadow beneath the envelope */}
+            <div
+              aria-hidden="true"
+              className="absolute -bottom-7 inset-x-6 h-10 rounded-full bg-black/75 blur-2xl pointer-events-none"
+            />
+
+            {/* 3D thickness rim (bottom/side bevel) */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 translate-y-[6px] rounded-xl bg-[#160e0b] border border-aged-gold/25 shadow-[0_32px_70px_rgba(0,0,0,0.88)]"
+            />
+
+            {/* Envelope back & burgundy inner pocket lining */}
+            <div className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#4B2027] via-[#341815] to-[#241712] border border-aged-gold/50 shadow-[inset_0_1px_0_rgba(245,235,220,0.16),inset_0_-12px_28px_rgba(0,0,0,0.55)]" />
+
+            {/* Inner gold-foil hairline frame */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-[6px] rounded-lg border border-aged-gold/20 pointer-events-none z-[12]"
+            />
 
             <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden rounded-xl">
               <svg viewBox="0 0 400 260" preserveAspectRatio="none" className="w-full h-full">
+                <defs>
+                  <linearGradient id="envLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#3B271F" />
+                    <stop offset="100%" stopColor="#261812" />
+                  </linearGradient>
+                  <linearGradient id="envRight" x1="100%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#35231B" />
+                    <stop offset="100%" stopColor="#221510" />
+                  </linearGradient>
+                  <linearGradient id="envBottom" x1="0%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#2B1C16" />
+                    <stop offset="100%" stopColor="#462F24" />
+                  </linearGradient>
+                </defs>
                 <polygon
                   points="0,0 205,145 0,260"
-                  fill="#322119"
-                  stroke="rgba(180,150,100,0.22)"
-                  strokeWidth="1"
+                  fill="url(#envLeft)"
+                  stroke="rgba(212,175,112,0.28)"
+                  strokeWidth="1.2"
                 />
                 <polygon
                   points="400,0 195,145 400,260"
-                  fill="#2D1D16"
-                  stroke="rgba(180,150,100,0.22)"
-                  strokeWidth="1"
+                  fill="url(#envRight)"
+                  stroke="rgba(212,175,112,0.28)"
+                  strokeWidth="1.2"
                 />
                 <polygon
-                  points="0,260 200,122 400,260"
-                  fill="#3B271E"
-                  stroke="rgba(180,150,100,0.34)"
-                  strokeWidth="1.2"
+                  points="0,260 200,120 400,260"
+                  fill="url(#envBottom)"
+                  stroke="rgba(212,175,112,0.42)"
+                  strokeWidth="1.4"
                 />
               </svg>
 
               <div className="absolute bottom-5 inset-x-0 text-center">
-                <p className="font-handwritten text-xl text-antique-cream/90">
+                <p className="font-handwritten text-xl text-antique-cream/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">
                   من {couple.groomNameAr}، {data.sealFromLabel}
                 </p>
               </div>
@@ -212,19 +283,25 @@ export function Envelope3D({ id, couple, data }: Envelope3DProps) {
 
             <div
               ref={flapRef}
-              style={{ transformOrigin: 'top center' }}
+              style={{ transformOrigin: 'top center', transformStyle: 'preserve-3d' }}
               className="absolute top-0 inset-x-0 h-[56%] z-25 preserve-3d pointer-events-none"
             >
               <svg
                 viewBox="0 0 400 150"
                 preserveAspectRatio="none"
-                className="w-full h-full drop-shadow-xl"
+                className="w-full h-full drop-shadow-[0_14px_20px_rgba(0,0,0,0.65)]"
               >
+                <defs>
+                  <linearGradient id="envFlap" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#4E3429" />
+                    <stop offset="100%" stopColor="#35231B" />
+                  </linearGradient>
+                </defs>
                 <polygon
                   points="0,0 400,0 200,145"
-                  fill="#422C22"
-                  stroke="rgba(180,150,100,0.45)"
-                  strokeWidth="1.5"
+                  fill="url(#envFlap)"
+                  stroke="rgba(212,175,112,0.55)"
+                  strokeWidth="1.6"
                 />
               </svg>
             </div>
