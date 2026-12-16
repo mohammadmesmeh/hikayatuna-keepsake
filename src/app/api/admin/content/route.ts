@@ -47,10 +47,20 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const payload = (await request.json()) as { data?: WebsiteTemplateData };
+    const payload = (await request.json()) as {
+      data?: WebsiteTemplateData;
+      newVisitorPassword?: unknown;
+    };
     const data = payload.data;
+    const newVisitorPassword =
+      typeof payload.newVisitorPassword === 'string' ? payload.newVisitorPassword.trim() : '';
+
     if (!data || !data.sections || !data.couple) {
       return NextResponse.json({ error: 'بيانات القالب غير مكتملة.' }, { status: 400 });
+    }
+
+    if (newVisitorPassword.length > 128) {
+      return NextResponse.json({ error: 'كلمة المرور طويلة جداً.' }, { status: 400 });
     }
 
     // 1. Upsert site_settings
@@ -86,6 +96,21 @@ export async function PUT(request: Request) {
 
     if (settingsError) {
       return NextResponse.json({ error: settingsError.message }, { status: 500 });
+    }
+
+    if (newVisitorPassword) {
+      const { error: passwordError } = await admin.rpc('set_site_password', {
+        new_password: newVisitorPassword,
+      });
+      if (passwordError) {
+        return NextResponse.json(
+          {
+            error:
+              'تعذر تحديث كلمة مرور الزوار. تأكد من تشغيل 004_set_site_password_rpc.sql في Supabase SQL Editor.',
+          },
+          { status: 500 },
+        );
+      }
     }
 
     // 2. Upsert website_sections with order and sanitized content
