@@ -1,27 +1,31 @@
 'use client';
 
-import { Eye, Loader2, Pencil, Save, Settings } from 'lucide-react';
+import { Eye, Loader2, Lock, Pencil, Save, Settings } from 'lucide-react';
 
 interface OwnerEditBarProps {
   editMode: boolean;
   previewAsVisitor: boolean;
   isSaving: boolean;
+  isLoggingOut: boolean;
   saveStatus: { type: 'success' | 'error'; message: string } | null;
   onToggleEditMode: () => void;
   onTogglePreview: () => void;
   onOpenSettings: () => void;
   onSave: () => void;
+  onLogout: () => void;
 }
 
 export function OwnerEditBar({
   editMode,
   previewAsVisitor,
   isSaving,
+  isLoggingOut,
   saveStatus,
   onToggleEditMode,
   onTogglePreview,
   onOpenSettings,
   onSave,
+  onLogout,
 }: OwnerEditBarProps) {
   return (
     <div
@@ -94,6 +98,17 @@ export function OwnerEditBar({
             </button>
           </>
         )}
+
+        <button
+          type="button"
+          disabled={isLoggingOut}
+          onClick={onLogout}
+          aria-label="قفل الموقع وتسجيل الخروج"
+          className="inline-flex items-center gap-1 rounded-full border border-aged-gold/30 px-2.5 py-1.5 font-arabic-modern text-xs text-aged-gold/90 transition hover:text-cream-text disabled:opacity-50"
+        >
+          <Lock className="h-3.5 w-3.5" />
+          <span>قفل</span>
+        </button>
       </div>
     </div>
   );
