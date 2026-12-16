@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import { Loader2, Lock, Mic, Pause, Play } from 'lucide-react';
+import { Loader2, Mic, Pause, Play } from 'lucide-react';
 import { useAudioPlayer } from '@/features/audio/hooks/useAudioPlayer';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '@/lib/motion';
 import { LoveGate } from '../sections/LoveGate';
@@ -159,23 +159,54 @@ export function WebsiteTemplate({
     setStep('intro');
   }, []);
 
-  const handleLogout = useCallback(async () => {
-    if (isLoggingOut) return;
-    setIsLoggingOut(true);
-    try {
-      audioPlayer.stop();
-      await fetch('/api/logout', { method: 'POST' });
-    } finally {
-      setWebsiteData(null);
-      setIsOwner(false);
-      setEditMode(false);
-      setPreviewAsVisitor(false);
-      setEditingTarget(null);
-      setSaveStatus(null);
-      setStep('love-question');
-      setIsLoggingOut(false);
+  const handleLogout = useCallback(
+    async (nextStep: VisitorStep = 'password') => {
+      if (isLoggingOut) return;
+      setIsLoggingOut(true);
+      try {
+        audioPlayer.stop();
+        await fetch('/api/logout', { method: 'POST' });
+      } finally {
+        setWebsiteData(null);
+        setIsOwner(false);
+        setEditMode(false);
+        setPreviewAsVisitor(false);
+        setEditingTarget(null);
+        setSaveStatus(null);
+        setStep(nextStep);
+        setIsLoggingOut(false);
+      }
+    },
+    [audioPlayer, isLoggingOut],
+  );
+
+  const handleBackToTop = useCallback(() => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { duration: 1.6 });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [audioPlayer, isLoggingOut]);
+  }, []);
+
+  useEffect(() => {
+    if (!isMainVisible) return;
+
+    window.history.pushState({ keepsakeMain: true }, '');
+
+    const onPopState = () => {
+      if (window.scrollY > 120) {
+        handleBackToTop();
+        window.history.pushState({ keepsakeMain: true }, '');
+        return;
+      }
+      void handleLogout('password');
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [handleBackToTop, handleLogout, isMainVisible]);
 
   const handleMoveSection = useCallback(
     (index: number, delta: -1 | 1) => {
@@ -247,14 +278,6 @@ export function WebsiteTemplate({
       setIsSaving(false);
     }
   }, [isSaving, newVisitorPassword, websiteData]);
-
-  const handleBackToTop = () => {
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(0, { duration: 1.6 });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
 
   return (
     <div className="relative min-h-screen w-full bg-espresso-brown text-antique-cream overflow-x-clip">
@@ -336,27 +359,13 @@ export function WebsiteTemplate({
         </button>
       )}
 
-      {/* Subtle lock / logout control */}
-      {isMainVisible && (
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={isLoggingOut}
-          aria-label="قفل الموقع وتسجيل الخروج"
-          title="تسجيل الخروج"
-          className="fixed top-5 left-5 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-aged-gold/35 bg-espresso-brown/80 backdrop-blur-md text-aged-gold/90 font-label text-xs shadow-lg cursor-pointer hover:border-aged-gold hover:text-antique-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold disabled:opacity-60"
-        >
-          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>قفل</span>
-        </button>
-      )}
-
       {/* Owner-only simple Edit Mode toolbar */}
       {isMainVisible && isOwner && (
         <OwnerEditBar
           editMode={editMode}
           previewAsVisitor={previewAsVisitor}
           isSaving={isSaving}
+          isLoggingOut={isLoggingOut}
           saveStatus={saveStatus}
           onToggleEditMode={() => {
             setEditMode((prev) => !prev);
@@ -365,6 +374,7 @@ export function WebsiteTemplate({
           onTogglePreview={() => setPreviewAsVisitor((prev) => !prev)}
           onOpenSettings={() => setEditingTarget('settings')}
           onSave={handleSaveToSupabase}
+          onLogout={() => void handleLogout('password')}
         />
       )}
 

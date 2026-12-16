@@ -18,12 +18,16 @@ type SectionRow = Database['public']['Tables']['website_sections']['Row'];
 
 const SIGNED_URL_TTL_SECONDS = 3600; // 1 hour
 
+function isExternalOrLocalPath(path: string): boolean {
+  return path.startsWith('http://') || path.startsWith('https://') || path.startsWith('/');
+}
+
 async function resolvePrivateMediaUrl(
   bucket: 'memories' | 'audio',
   path: string | null,
 ): Promise<string> {
   if (!path) return '';
-  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('/')) {
+  if (isExternalOrLocalPath(path)) {
     return path;
   }
 
@@ -44,13 +48,56 @@ async function resolvePrivateMediaUrl(
   return data.signedUrl;
 }
 
-async function mapMemories(rows: MemoryRow[] | null): Promise<readonly MemoryItem[]> {
+async function resolveBatchPrivateMediaUrls(
+  bucket: 'memories' | 'audio',
+  paths: readonly (string | null | undefined)[],
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const uniquePaths = Array.from(
+    new Set(
+      paths
+        .filter((p): p is string => Boolean(p && !isExternalOrLocalPath(p)))
+        .map((p) => p.replace(/^\/+/, '')),
+    ),
+  );
+
+  if (uniquePaths.length === 0) return result;
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return result;
+
+  const { data, error } = await admin.storage
+    .from(bucket)
+    .createSignedUrls(uniquePaths, SIGNED_URL_TTL_SECONDS);
+
+  if (error || !data) return result;
+
+  for (const item of data) {
+    if (item.path && item.signedUrl && !item.error) {
+      result.set(item.path, item.signedUrl);
+    }
+  }
+  return result;
+}
+
+function mapMemories(
+  rows: MemoryRow[] | null,
+  signedUrlMap: Map<string, string>,
+): readonly MemoryItem[] {
   if (!rows || rows.length === 0) {
     return DEFAULT_WEBSITE_DATA.sections.memories.data.items;
   }
 
-  return Promise.all(
-    rows.map(async (row, index) => ({
+  return rows.map((row, index) => {
+    const rawPath = row.image_path;
+    let resolvedSrc = '';
+    if (rawPath) {
+      resolvedSrc = isExternalOrLocalPath(rawPath)
+        ? rawPath
+        : (signedUrlMap.get(rawPath.replace(/^\/+/, '')) ?? '');
+    }
+
+    return {
       id: row.id,
       number: row.memory_number ?? String(index + 1).padStart(2, '0'),
       title: row.title ?? undefined,
@@ -60,13 +107,13 @@ async function mapMemories(rows: MemoryRow[] | null): Promise<readonly MemoryIte
       isPublished: row.is_published,
       media: {
         id: `memory-media-${row.id}`,
-        src: await resolvePrivateMediaUrl('memories', row.image_path),
-        storagePath: row.image_path ?? undefined,
+        src: resolvedSrc,
+        storagePath: rawPath ?? undefined,
         alt: row.image_alt || row.title || 'ذكرى',
         fallbackLabel: row.title ?? undefined,
       },
-    })),
-  );
+    };
+  });
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -91,18 +138,18 @@ function mergeSectionData<T>(baseData: T, override: unknown): T {
   return merged as T;
 }
 
-async function resolveMediaFrame(media: WebsiteMedia): Promise<WebsiteMedia> {
+function resolveMediaFrame(media: WebsiteMedia, signedUrlMap: Map<string, string>): WebsiteMedia {
   const pathCandidate = media.storagePath || media.src;
   if (!pathCandidate) return media;
-  if (pathCandidate.startsWith('http://') || pathCandidate.startsWith('https://') || pathCandidate.startsWith('/')) {
+  if (isExternalOrLocalPath(pathCandidate)) {
     return media;
   }
 
-  const signed = await resolvePrivateMediaUrl('memories', pathCandidate);
+  const cleanPath = pathCandidate.replace(/^\/+/, '');
   return {
     ...media,
     storagePath: pathCandidate,
-    src: signed,
+    src: signedUrlMap.get(cleanPath) ?? '',
   };
 }
 
@@ -151,61 +198,58 @@ function applySectionOverrides(
   };
 }
 
-async function resolveSectionsMedia(
-  sections: WebsiteTemplateData['sections'],
-): Promise<WebsiteTemplateData['sections']> {
-  const [
-    openingLeft,
-    openingRight,
-    openingCenter,
-    firstMonthPhoto,
-    tornBackdrop,
-    tornTaped,
-    stripTop,
-    stripBottom,
-  ] = await Promise.all([
-    resolveMediaFrame(sections.opening.data.leftFrame),
-    resolveMediaFrame(sections.opening.data.rightFrame),
-    resolveMediaFrame(sections.opening.data.centerFrame),
-    resolveMediaFrame(sections.firstMonth.data.photo),
-    resolveMediaFrame(sections.tornNote.data.backdropPhoto),
-    resolveMediaFrame(sections.tornNote.data.tapedPhoto),
-    resolveMediaFrame(sections.photoStrip.data.topFrame),
-    resolveMediaFrame(sections.photoStrip.data.bottomFrame),
-  ]);
+function collectSectionMemoryPaths(sections: WebsiteTemplateData['sections']): string[] {
+  const frames = [
+    sections.opening.data.leftFrame,
+    sections.opening.data.rightFrame,
+    sections.opening.data.centerFrame,
+    sections.firstMonth.data.photo,
+    sections.tornNote.data.backdropPhoto,
+    sections.tornNote.data.tapedPhoto,
+    sections.photoStrip.data.topFrame,
+    sections.photoStrip.data.bottomFrame,
+  ];
+  return frames
+    .map((f) => f.storagePath || f.src)
+    .filter((p): p is string => Boolean(p && !isExternalOrLocalPath(p)));
+}
 
+function resolveSectionsMedia(
+  sections: WebsiteTemplateData['sections'],
+  signedUrlMap: Map<string, string>,
+): WebsiteTemplateData['sections'] {
   return {
     ...sections,
     opening: {
       ...sections.opening,
       data: {
         ...sections.opening.data,
-        leftFrame: openingLeft,
-        rightFrame: openingRight,
-        centerFrame: openingCenter,
+        leftFrame: resolveMediaFrame(sections.opening.data.leftFrame, signedUrlMap),
+        rightFrame: resolveMediaFrame(sections.opening.data.rightFrame, signedUrlMap),
+        centerFrame: resolveMediaFrame(sections.opening.data.centerFrame, signedUrlMap),
       },
     },
     firstMonth: {
       ...sections.firstMonth,
       data: {
         ...sections.firstMonth.data,
-        photo: firstMonthPhoto,
+        photo: resolveMediaFrame(sections.firstMonth.data.photo, signedUrlMap),
       },
     },
     tornNote: {
       ...sections.tornNote,
       data: {
         ...sections.tornNote.data,
-        backdropPhoto: tornBackdrop,
-        tapedPhoto: tornTaped,
+        backdropPhoto: resolveMediaFrame(sections.tornNote.data.backdropPhoto, signedUrlMap),
+        tapedPhoto: resolveMediaFrame(sections.tornNote.data.tapedPhoto, signedUrlMap),
       },
     },
     photoStrip: {
       ...sections.photoStrip,
       data: {
         ...sections.photoStrip.data,
-        topFrame: stripTop,
-        bottomFrame: stripBottom,
+        topFrame: resolveMediaFrame(sections.photoStrip.data.topFrame, signedUrlMap),
+        bottomFrame: resolveMediaFrame(sections.photoStrip.data.bottomFrame, signedUrlMap),
       },
     },
   };
@@ -331,12 +375,21 @@ export async function getWebsiteTemplateData(
       DEFAULT_WEBSITE_DATA.sections,
       sectionRows,
     );
-    const resolvedSections = await resolveSectionsMedia(overriddenSections);
-    const mappedMemories = await mapMemories(memoryRows);
 
-    const audioUrl = audioRow?.storage_path
-      ? await resolvePrivateMediaUrl('audio', audioRow.storage_path)
-      : DEFAULT_WEBSITE_DATA.sections.future.data.audio.url;
+    const allMemoryPaths = [
+      ...collectSectionMemoryPaths(overriddenSections),
+      ...(memoryRows ?? []).map((m) => m.image_path),
+    ];
+
+    const [signedMemoryMap, audioUrl] = await Promise.all([
+      resolveBatchPrivateMediaUrls('memories', allMemoryPaths),
+      audioRow?.storage_path
+        ? resolvePrivateMediaUrl('audio', audioRow.storage_path)
+        : Promise.resolve(DEFAULT_WEBSITE_DATA.sections.future.data.audio.url),
+    ]);
+
+    const resolvedSections = resolveSectionsMedia(overriddenSections, signedMemoryMap);
+    const mappedMemories = mapMemories(memoryRows, signedMemoryMap);
 
     return {
       templateId: settings?.template_id ?? DEFAULT_WEBSITE_DATA.templateId,
