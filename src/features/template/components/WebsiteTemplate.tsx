@@ -25,9 +25,21 @@ import {
   type EditableTarget,
 } from '@/features/editor/components/SectionInlineEditor';
 import {
+  OwnerSecurityModal,
+  sanitizeTemplateDataForEncryption,
+} from '@/features/editor/components/OwnerSecurityModal';
+import {
+  decryptBinaryToBlobUrl,
+  decryptJsonPayload,
+  encryptJsonPayload,
+  unwrapDek,
+} from '@/lib/crypto/e2ee';
+import {
   DEFAULT_SECTION_ORDER,
+  type E2EEEncryptedPackage,
   type PublicGateData,
   type SectionKey,
+  type WebsiteMedia,
   type WebsiteTemplateData,
 } from '../types/template.types';
 
@@ -58,6 +70,14 @@ export function WebsiteTemplate({
 }: WebsiteTemplateProps) {
   const [websiteData, setWebsiteData] = useState<WebsiteTemplateData | null>(initialWebsiteData);
   const [isOwner, setIsOwner] = useState(initialIsOwner);
+  const [e2eeEnabled, setE2eeEnabled] = useState(publicGateData.e2eeEnabled);
+  const [kdfSalt, setKdfSalt] = useState<string | null>(publicGateData.kdfSalt);
+  const [ownerPasswordConfigured, setOwnerPasswordConfigured] = useState(
+    publicGateData.ownerPasswordConfigured,
+  );
+  const [wrappedDekOwner, setWrappedDekOwner] = useState<string | null>(null);
+  const [wrappedDekVisitor, setWrappedDekVisitor] = useState<string | null>(null);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [previewAsVisitor, setPreviewAsVisitor] = useState(false);
   const [editingTarget, setEditingTarget] = useState<EditableTarget | null>(null);
@@ -74,6 +94,7 @@ export function WebsiteTemplate({
 
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const dekRef = useRef<CryptoKey | null>(null);
 
   const audioConfig = websiteData?.sections.future.data.audio;
   const audioPlayer = useAudioPlayer({
@@ -136,7 +157,7 @@ export function WebsiteTemplate({
     };
   }, [isMainVisible]);
 
-  const handlePasswordUnlock = useCallback(async () => {
+  const handlePasswordUnlock = useCallback(async (wrappingKey: CryptoKey | null) => {
     const response = await fetch('/api/website-content', {
       method: 'GET',
       cache: 'no-store',
@@ -147,9 +168,142 @@ export function WebsiteTemplate({
     }
 
     const payload = (await response.json()) as {
+      e2eeEnabled?: boolean;
+      e2eePackage?: E2EEEncryptedPackage;
       websiteData?: WebsiteTemplateData;
       isOwner?: boolean;
     };
+
+    if (payload.e2eeEnabled && payload.e2eePackage) {
+      if (!wrappingKey) {
+        throw new Error('Missing decryption key');
+      }
+
+      const pkg = payload.e2eePackage;
+      const dek = await unwrapDek(pkg.wrappedDek, wrappingKey);
+      dekRef.current = dek;
+
+      const decryptedData = await decryptJsonPayload<WebsiteTemplateData>(
+        dek,
+        pkg.encryptedPayload,
+      );
+
+      const decryptFrame = async (media: WebsiteMedia): Promise<WebsiteMedia> => {
+        const path = media.storagePath;
+        if (!path) return media;
+        const signedUrl = pkg.mediaSignedUrls[path];
+        if (!signedUrl) return media;
+        try {
+          const blobUrl = await decryptBinaryToBlobUrl(dek, signedUrl, 'image/webp');
+          return { ...media, src: blobUrl };
+        } catch {
+          return media;
+        }
+      };
+
+      const [
+        openingLeft,
+        openingRight,
+        openingCenter,
+        firstMonthPhoto,
+        tornBackdrop,
+        tornTaped,
+        stripTop,
+        stripBottom,
+        memoriesItems,
+        decryptedAudioUrl,
+      ] = await Promise.all([
+        decryptFrame(decryptedData.sections.opening.data.leftFrame),
+        decryptFrame(decryptedData.sections.opening.data.rightFrame),
+        decryptFrame(decryptedData.sections.opening.data.centerFrame),
+        decryptFrame(decryptedData.sections.firstMonth.data.photo),
+        decryptFrame(decryptedData.sections.tornNote.data.backdropPhoto),
+        decryptFrame(decryptedData.sections.tornNote.data.tapedPhoto),
+        decryptFrame(decryptedData.sections.photoStrip.data.topFrame),
+        decryptFrame(decryptedData.sections.photoStrip.data.bottomFrame),
+        Promise.all(
+          decryptedData.sections.memories.data.items.map(async (item) => ({
+            ...item,
+            media: await decryptFrame(item.media),
+          })),
+        ),
+        (async () => {
+          const audioPath = decryptedData.sections.future.data.audio.storagePath;
+          const signedAudio = audioPath ? pkg.mediaSignedUrls[audioPath] : pkg.audioSignedUrl;
+          if (!signedAudio) return decryptedData.sections.future.data.audio.url;
+          try {
+            return await decryptBinaryToBlobUrl(
+              dek,
+              signedAudio,
+              decryptedData.sections.future.data.audio.mimeType || 'audio/mpeg',
+            );
+          } catch {
+            return decryptedData.sections.future.data.audio.url;
+          }
+        })(),
+      ]);
+
+      const hydrated: WebsiteTemplateData = {
+        ...decryptedData,
+        sections: {
+          ...decryptedData.sections,
+          opening: {
+            ...decryptedData.sections.opening,
+            data: {
+              ...decryptedData.sections.opening.data,
+              leftFrame: openingLeft,
+              rightFrame: openingRight,
+              centerFrame: openingCenter,
+            },
+          },
+          firstMonth: {
+            ...decryptedData.sections.firstMonth,
+            data: { ...decryptedData.sections.firstMonth.data, photo: firstMonthPhoto },
+          },
+          memories: {
+            ...decryptedData.sections.memories,
+            data: { ...decryptedData.sections.memories.data, items: memoriesItems },
+          },
+          tornNote: {
+            ...decryptedData.sections.tornNote,
+            data: {
+              ...decryptedData.sections.tornNote.data,
+              backdropPhoto: tornBackdrop,
+              tapedPhoto: tornTaped,
+            },
+          },
+          photoStrip: {
+            ...decryptedData.sections.photoStrip,
+            data: {
+              ...decryptedData.sections.photoStrip.data,
+              topFrame: stripTop,
+              bottomFrame: stripBottom,
+            },
+          },
+          future: {
+            ...decryptedData.sections.future,
+            data: {
+              ...decryptedData.sections.future.data,
+              audio: {
+                ...decryptedData.sections.future.data.audio,
+                url: decryptedAudioUrl,
+              },
+            },
+          },
+        },
+      };
+
+      setE2eeEnabled(true);
+      setKdfSalt(pkg.kdfSalt);
+      if (payload.isOwner) {
+        setWrappedDekOwner(pkg.wrappedDek);
+      }
+      setWebsiteData(hydrated);
+      setIsOwner(Boolean(payload.isOwner));
+      setStep('intro');
+      return;
+    }
+
     if (!payload.websiteData) {
       throw new Error('Missing protected keepsake payload');
     }
@@ -167,11 +321,13 @@ export function WebsiteTemplate({
         audioPlayer.stop();
         await fetch('/api/logout', { method: 'POST' });
       } finally {
+        dekRef.current = null;
         setWebsiteData(null);
         setIsOwner(false);
         setEditMode(false);
         setPreviewAsVisitor(false);
         setEditingTarget(null);
+        setSecurityModalOpen(false);
         setSaveStatus(null);
         setStep(nextStep);
         setIsLoggingOut(false);
@@ -244,13 +400,25 @@ export function WebsiteTemplate({
     setIsSaving(true);
     setSaveStatus(null);
     try {
+      let bodyPayload: Record<string, unknown>;
+      if (e2eeEnabled && dekRef.current) {
+        const encryptedPayload = await encryptJsonPayload(
+          dekRef.current,
+          sanitizeTemplateDataForEncryption(websiteData),
+        );
+        bodyPayload = { encryptedPayload };
+      } else {
+        bodyPayload = { data: websiteData, newVisitorPassword };
+      }
+
       const response = await fetch('/api/admin/content', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: websiteData, newVisitorPassword }),
+        body: JSON.stringify(bodyPayload),
       });
       const result = (await response.json()) as {
         ok?: boolean;
+        e2eeSaved?: boolean;
         websiteData?: WebsiteTemplateData;
         error?: string;
       };
@@ -261,13 +429,15 @@ export function WebsiteTemplate({
         });
         return;
       }
-      if (result.websiteData) {
+      if (result.websiteData && !result.e2eeSaved) {
         setWebsiteData(result.websiteData);
       }
       setNewVisitorPassword('');
       setSaveStatus({
         type: 'success',
-        message: 'تم حفظ التغييرات في Supabase بنجاح.',
+        message: result.e2eeSaved
+          ? 'تم تشفير وحفظ التغييرات في Supabase بنجاح.'
+          : 'تم حفظ التغييرات في Supabase بنجاح.',
       });
     } catch {
       setSaveStatus({
@@ -277,7 +447,7 @@ export function WebsiteTemplate({
     } finally {
       setIsSaving(false);
     }
-  }, [isSaving, newVisitorPassword, websiteData]);
+  }, [e2eeEnabled, isSaving, newVisitorPassword, websiteData]);
 
   return (
     <div className="relative min-h-screen w-full bg-espresso-brown text-antique-cream overflow-x-clip">
@@ -322,6 +492,8 @@ export function WebsiteTemplate({
             key="step-password"
             couple={publicGateData.coupleNames}
             data={publicGateData.passwordGate}
+            e2eeEnabled={e2eeEnabled}
+            kdfSalt={kdfSalt}
             onUnlock={handlePasswordUnlock}
           />
         )}
@@ -366,6 +538,8 @@ export function WebsiteTemplate({
           previewAsVisitor={previewAsVisitor}
           isSaving={isSaving}
           isLoggingOut={isLoggingOut}
+          e2eeEnabled={e2eeEnabled}
+          ownerPasswordConfigured={ownerPasswordConfigured}
           saveStatus={saveStatus}
           onToggleEditMode={() => {
             setEditMode((prev) => !prev);
@@ -373,6 +547,7 @@ export function WebsiteTemplate({
           }}
           onTogglePreview={() => setPreviewAsVisitor((prev) => !prev)}
           onOpenSettings={() => setEditingTarget('settings')}
+          onOpenSecurity={() => setSecurityModalOpen(true)}
           onSave={handleSaveToSupabase}
           onLogout={() => void handleLogout('password')}
         />
@@ -382,10 +557,37 @@ export function WebsiteTemplate({
         <SectionInlineEditor
           target={editingTarget}
           data={websiteData}
+          dek={dekRef.current}
           newVisitorPassword={newVisitorPassword}
           onNewVisitorPasswordChange={setNewVisitorPassword}
           onChange={setWebsiteData}
           onClose={() => setEditingTarget(null)}
+        />
+      )}
+
+      {isMainVisible && isOwner && securityModalOpen && websiteData && (
+        <OwnerSecurityModal
+          e2eeEnabled={e2eeEnabled}
+          ownerPasswordConfigured={ownerPasswordConfigured}
+          existingSalt={kdfSalt}
+          existingDek={dekRef.current}
+          existingWrappedOwner={wrappedDekOwner}
+          existingWrappedVisitor={wrappedDekVisitor}
+          websiteData={websiteData}
+          onSuccess={(res) => {
+            dekRef.current = res.dek;
+            setKdfSalt(res.kdfSalt);
+            setWrappedDekOwner(res.wrappedDekOwner);
+            setWrappedDekVisitor(res.wrappedDekVisitor);
+            setE2eeEnabled(res.e2eeEnabled);
+            setOwnerPasswordConfigured(res.ownerPasswordConfigured);
+            setSecurityModalOpen(false);
+            setSaveStatus({
+              type: 'success',
+              message: 'تم تفعيل التشفير وحفظ كلمات المرور بنجاح.',
+            });
+          }}
+          onClose={() => setSecurityModalOpen(false)}
         />
       )}
 

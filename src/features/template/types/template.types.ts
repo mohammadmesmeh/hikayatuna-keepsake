@@ -163,6 +163,17 @@ export interface PublicGateData {
   coupleNames: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
   loveGate: LoveGateData;
   passwordGate: PasswordGateData;
+  e2eeEnabled: boolean;
+  kdfSalt: string | null;
+  ownerPasswordConfigured: boolean;
+}
+
+export interface E2EEEncryptedPackage {
+  kdfSalt: string;
+  wrappedDek: string;
+  encryptedPayload: string;
+  mediaSignedUrls: Record<string, string>;
+  audioSignedUrl: string;
 }
 
 export type SectionKey =

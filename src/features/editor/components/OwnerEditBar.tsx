@@ -1,16 +1,19 @@
 'use client';
 
-import { Eye, Loader2, Lock, Pencil, Save, Settings } from 'lucide-react';
+import { Eye, Loader2, Lock, Pencil, Save, Settings, ShieldCheck } from 'lucide-react';
 
 interface OwnerEditBarProps {
   editMode: boolean;
   previewAsVisitor: boolean;
   isSaving: boolean;
   isLoggingOut: boolean;
+  e2eeEnabled: boolean;
+  ownerPasswordConfigured: boolean;
   saveStatus: { type: 'success' | 'error'; message: string } | null;
   onToggleEditMode: () => void;
   onTogglePreview: () => void;
   onOpenSettings: () => void;
+  onOpenSecurity: () => void;
   onSave: () => void;
   onLogout: () => void;
 }
@@ -20,10 +23,13 @@ export function OwnerEditBar({
   previewAsVisitor,
   isSaving,
   isLoggingOut,
+  e2eeEnabled,
+  ownerPasswordConfigured,
   saveStatus,
   onToggleEditMode,
   onTogglePreview,
   onOpenSettings,
+  onOpenSecurity,
   onSave,
   onLogout,
 }: OwnerEditBarProps) {
@@ -32,6 +38,21 @@ export function OwnerEditBar({
       className="fixed bottom-5 right-5 z-[110] flex flex-col items-end gap-2"
       data-testid="owner-edit-bar"
     >
+      {(!ownerPasswordConfigured || !e2eeEnabled) && (
+        <button
+          type="button"
+          onClick={onOpenSecurity}
+          className="inline-flex items-center gap-2 rounded-xl border border-aged-gold/60 bg-muted-burgundy/95 px-3.5 py-2 font-arabic-modern text-xs text-cream-text shadow-xl backdrop-blur-md transition hover:bg-muted-burgundy"
+        >
+          <ShieldCheck className="h-4 w-4 text-aged-gold shrink-0" />
+          <span>
+            {!ownerPasswordConfigured
+              ? 'أنت تستخدم كلمة المرور الأولية — اضغط لتعيين كلمتك الخاصة وتفعيل التشفير'
+              : 'التشفير غير مفعّل بعد — اضغط لتفعيل التشفير'}
+          </span>
+        </button>
+      )}
+
       {saveStatus && (
         <div
           role="status"
@@ -81,6 +102,15 @@ export function OwnerEditBar({
             >
               <Settings className="h-3.5 w-3.5" />
               <span>الإعدادات</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSecurity}
+              className="inline-flex items-center gap-1.5 rounded-full border border-aged-gold/40 px-3 py-1.5 font-arabic-modern text-xs text-aged-gold transition hover:bg-muted-burgundy/50"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>الأمان والتشفير</span>
             </button>
 
             <button

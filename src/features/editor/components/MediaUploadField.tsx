@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { ImagePlus, Loader2, Mic, RefreshCw, Trash2 } from 'lucide-react';
+import { encryptBinaryFile } from '@/lib/crypto/e2ee';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_AUDIO_TYPES = new Set([
@@ -65,6 +66,7 @@ interface MediaUploadFieldProps {
   label: string;
   currentUrl?: string;
   currentPath?: string;
+  dek?: CryptoKey | null;
   onUploaded: (result: UploadedMediaResult) => void;
   onRemoved: () => void;
 }
@@ -74,6 +76,7 @@ export function MediaUploadField({
   label,
   currentUrl,
   currentPath,
+  dek = null,
   onUploaded,
   onRemoved,
 }: MediaUploadFieldProps) {
@@ -122,11 +125,12 @@ export function MediaUploadField({
     setIsUploading(true);
     setProgress(0);
 
-    const uploadFile = bucket === 'memories' ? await compressImageToWebP(file) : file;
+    const processedFile = bucket === 'memories' ? await compressImageToWebP(file) : file;
+    const payloadFile = dek ? await encryptBinaryFile(dek, processedFile) : processedFile;
 
     const formData = new FormData();
     formData.append('bucket', bucket);
-    formData.append('file', uploadFile);
+    formData.append('file', payloadFile);
     if (currentPath) {
       formData.append('oldPath', currentPath);
     }
@@ -141,7 +145,6 @@ export function MediaUploadField({
     };
 
     xhr.onload = () => {
-      URL.revokeObjectURL(objectUrl);
       setIsUploading(false);
 
       try {
@@ -149,19 +152,25 @@ export function MediaUploadField({
           error?: string;
         };
         if (xhr.status >= 200 && xhr.status < 300 && res.path && res.signedUrl) {
-          setPreviewUrl(res.signedUrl);
+          const displayUrl = dek ? objectUrl : res.signedUrl;
+          if (!dek) {
+            URL.revokeObjectURL(objectUrl);
+          }
+          setPreviewUrl(displayUrl);
           setProgress(100);
           onUploaded({
             path: res.path,
-            signedUrl: res.signedUrl,
-            mimeType: res.mimeType ?? file.type,
-            fileSizeBytes: res.fileSizeBytes ?? file.size,
+            signedUrl: displayUrl,
+            mimeType: processedFile.type,
+            fileSizeBytes: processedFile.size,
           });
         } else {
+          URL.revokeObjectURL(objectUrl);
           setPreviewUrl(currentUrl ?? '');
           setError(res.error || 'فشل رفع الملف.');
         }
       } catch {
+        URL.revokeObjectURL(objectUrl);
         setPreviewUrl(currentUrl ?? '');
         setError('استجابة غير متوقعة من الخادم.');
       }

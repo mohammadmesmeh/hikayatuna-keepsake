@@ -33,6 +33,12 @@ export interface Database {
           password_gate_submit_label: string;
           password_gate_error_message: string;
           password_hash: string | null;
+          owner_password_hash: string | null;
+          e2ee_enabled: boolean;
+          kdf_salt: string | null;
+          wrapped_dek_owner: string | null;
+          wrapped_dek_visitor: string | null;
+          encrypted_payload: string | null;
           romantic_intro_eyebrow: string;
           romantic_intro_title: string;
           romantic_intro_paragraphs: string[];
@@ -97,7 +103,16 @@ export interface Database {
     };
     Views: {
       public_site_settings: {
-        Row: Omit<Database['public']['Tables']['site_settings']['Row'], 'password_hash'>;
+        Row: Omit<
+          Database['public']['Tables']['site_settings']['Row'],
+          | 'password_hash'
+          | 'owner_password_hash'
+          | 'wrapped_dek_owner'
+          | 'wrapped_dek_visitor'
+          | 'encrypted_payload'
+        > & {
+          owner_password_configured: boolean;
+        };
         Relationships: [];
       };
     };
@@ -106,7 +121,15 @@ export interface Database {
         Args: { attempt: string };
         Returns: boolean;
       };
+      verify_owner_password: {
+        Args: { attempt: string };
+        Returns: boolean;
+      };
       set_site_password: {
+        Args: { new_password: string };
+        Returns: undefined;
+      };
+      set_owner_password: {
         Args: { new_password: string };
         Returns: undefined;
       };

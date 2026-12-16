@@ -3,21 +3,29 @@ import { NextResponse } from 'next/server';
 import { hasValidOwnerSession } from '@/lib/auth/session';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
-const MEMORY_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MEMORY_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/octet-stream',
+]);
 const AUDIO_MIME_TYPES = new Set([
   'audio/mpeg',
   'audio/mp4',
   'audio/ogg',
   'audio/wav',
   'audio/webm',
+  'application/octet-stream',
 ]);
 
-const MAX_MEMORY_BYTES = 10 * 1024 * 1024; // 10 MB
-const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB
+const MAX_MEMORY_BYTES = 12 * 1024 * 1024; // 12 MB (allows encrypted WebP/JPG overhead)
+const MAX_AUDIO_BYTES = 28 * 1024 * 1024; // 28 MB
 const SIGNED_URL_TTL_SECONDS = 3600;
 
 function getExtensionFromMime(mime: string): string {
   switch (mime) {
+    case 'application/octet-stream':
+      return 'enc';
     case 'image/jpeg':
       return 'jpg';
     case 'image/png':
