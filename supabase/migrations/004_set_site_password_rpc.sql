@@ -13,7 +13,8 @@ begin
   end if;
 
   update public.site_settings
-  set password_hash = crypt(lower(trim(new_password)), gen_salt('bf'));
+  set password_hash = crypt(lower(trim(new_password)), gen_salt('bf'))
+  where id is not null;
 end;
 $$;
 
