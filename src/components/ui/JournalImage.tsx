@@ -31,6 +31,7 @@ export function JournalImage({
   decorative = false,
 }: JournalImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 
   if (failedSrc === src || !src) {
     if (decorative) {
@@ -62,8 +63,20 @@ export function JournalImage({
     );
   }
 
+  const isLoaded = loadedSrc === src;
+
   return (
     <div className="relative w-full h-full">
+      {!isLoaded && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 animate-pulse ${
+            variant === 'dark'
+              ? 'bg-gradient-to-br from-warm-chocolate/70 via-muted-burgundy/25 to-espresso-brown/70'
+              : 'bg-gradient-to-br from-warm-parchment/80 via-light-surface-container to-light-surface-container-high/80'
+          }`}
+        />
+      )}
       <Image
         src={src}
         alt={alt}
@@ -71,8 +84,9 @@ export function JournalImage({
         sizes={sizes}
         priority={priority}
         referrerPolicy="no-referrer"
+        onLoad={() => setLoadedSrc(src)}
         onError={() => setFailedSrc(src)}
-        className={className}
+        className={`${className} transition-opacity duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'}`}
       />
     </div>
   );
