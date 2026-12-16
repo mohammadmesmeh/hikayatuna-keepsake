@@ -4,6 +4,7 @@ import type { Database } from '@/lib/supabase/types';
 import { DEFAULT_WEBSITE_DATA } from '../data/defaultTemplateData';
 import {
   DEFAULT_SECTION_ORDER,
+  type E2EEEncryptedPackage,
   type MemoryItem,
   type PublicGateData,
   type SectionKey,
@@ -268,59 +269,137 @@ export async function getPublicGateData(): Promise<PublicGateData> {
     },
     loveGate: DEFAULT_WEBSITE_DATA.loveGate,
     passwordGate: DEFAULT_WEBSITE_DATA.passwordGate,
+    e2eeEnabled: false,
+    kdfSalt: null,
+    ownerPasswordConfigured: false,
   };
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseAdminClient() ?? (await createSupabaseServerClient());
   if (!supabase) {
     return defaultGate;
   }
 
   try {
-    const { data: settings } = await supabase
+    const { data: settings, error } = await supabase
       .from('public_site_settings')
-      .select(
-        'site_title, site_description, groom_name_en, bride_name_en, love_gate_question, love_gate_accept_label, love_gate_decline_label, love_gate_hints, password_gate_eyebrow, password_gate_title, password_gate_subtitle, password_gate_placeholder, password_gate_submit_label, password_gate_error_message',
-      )
+      .select('*')
       .limit(1)
       .maybeSingle();
 
-    if (!settings) {
+    if (error || !settings) {
       return defaultGate;
     }
 
+    const row = settings as PublicSiteSettings & {
+      e2ee_enabled?: boolean;
+      kdf_salt?: string | null;
+      owner_password_configured?: boolean;
+    };
+
     return {
       metadata: {
-        title: settings.site_title ?? defaultGate.metadata.title,
-        description: settings.site_description ?? defaultGate.metadata.description,
+        title: row.site_title ?? defaultGate.metadata.title,
+        description: row.site_description ?? defaultGate.metadata.description,
         locale: 'ar',
         direction: 'rtl',
       },
       coupleNames: {
-        groomNameEn: settings.groom_name_en ?? defaultGate.coupleNames.groomNameEn,
-        brideNameEn: settings.bride_name_en ?? defaultGate.coupleNames.brideNameEn,
+        groomNameEn: row.groom_name_en ?? defaultGate.coupleNames.groomNameEn,
+        brideNameEn: row.bride_name_en ?? defaultGate.coupleNames.brideNameEn,
       },
       loveGate: {
-        question: settings.love_gate_question ?? defaultGate.loveGate.question,
-        acceptLabel: settings.love_gate_accept_label ?? defaultGate.loveGate.acceptLabel,
-        declineLabel: settings.love_gate_decline_label ?? defaultGate.loveGate.declineLabel,
+        question: row.love_gate_question ?? defaultGate.loveGate.question,
+        acceptLabel: row.love_gate_accept_label ?? defaultGate.loveGate.acceptLabel,
+        declineLabel: row.love_gate_decline_label ?? defaultGate.loveGate.declineLabel,
         hints:
-          settings.love_gate_hints && settings.love_gate_hints.length > 0
-            ? settings.love_gate_hints
+          row.love_gate_hints && row.love_gate_hints.length > 0
+            ? row.love_gate_hints
             : defaultGate.loveGate.hints,
       },
       passwordGate: {
-        eyebrow: settings.password_gate_eyebrow ?? defaultGate.passwordGate.eyebrow,
-        title: settings.password_gate_title ?? defaultGate.passwordGate.title,
-        subtitle: settings.password_gate_subtitle ?? defaultGate.passwordGate.subtitle,
-        placeholder: settings.password_gate_placeholder ?? defaultGate.passwordGate.placeholder,
-        submitLabel: settings.password_gate_submit_label ?? defaultGate.passwordGate.submitLabel,
+        eyebrow: row.password_gate_eyebrow ?? defaultGate.passwordGate.eyebrow,
+        title: row.password_gate_title ?? defaultGate.passwordGate.title,
+        subtitle: row.password_gate_subtitle ?? defaultGate.passwordGate.subtitle,
+        placeholder: row.password_gate_placeholder ?? defaultGate.passwordGate.placeholder,
+        submitLabel: row.password_gate_submit_label ?? defaultGate.passwordGate.submitLabel,
         checkingLabel: defaultGate.passwordGate.checkingLabel,
         errorMessage:
-          settings.password_gate_error_message ?? defaultGate.passwordGate.errorMessage,
+          row.password_gate_error_message ?? defaultGate.passwordGate.errorMessage,
       },
+      e2eeEnabled: Boolean(row.e2ee_enabled),
+      kdfSalt: row.kdf_salt ?? null,
+      ownerPasswordConfigured: Boolean(row.owner_password_configured),
     };
   } catch {
     return defaultGate;
+  }
+}
+
+/**
+ * Returns the encrypted E2EE package (wrapped DEK + ciphertext + signed URLs for encrypted blobs).
+ * Always verify `hasValidSession()` on the server before calling this function.
+ */
+export async function getE2EEEncryptedPackage(
+  isOwner: boolean,
+): Promise<E2EEEncryptedPackage | null> {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return null;
+
+  try {
+    const { data: settings, error } = await admin
+      .from('site_settings')
+      .select('e2ee_enabled, kdf_salt, wrapped_dek_owner, wrapped_dek_visitor, encrypted_payload')
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !settings || !settings.e2ee_enabled || !settings.kdf_salt || !settings.encrypted_payload) {
+      return null;
+    }
+
+    const wrappedDek = isOwner ? settings.wrapped_dek_owner : settings.wrapped_dek_visitor;
+    if (!wrappedDek) return null;
+
+    const [memoriesList, audioList] = await Promise.all([
+      admin.storage.from('memories').list('', { limit: 100 }),
+      admin.storage.from('audio').list('', { limit: 20 }),
+    ]);
+
+    const memoryPaths = (memoriesList.data ?? [])
+      .map((item) => item.name)
+      .filter((name) => Boolean(name && !name.startsWith('.')));
+
+    const audioPaths = (audioList.data ?? [])
+      .map((item) => item.name)
+      .filter((name) => Boolean(name && !name.startsWith('.')));
+
+    const [memorySignedMap, audioSignedMap] = await Promise.all([
+      resolveBatchPrivateMediaUrls('memories', memoryPaths),
+      resolveBatchPrivateMediaUrls('audio', audioPaths),
+    ]);
+
+    const mediaSignedUrls: Record<string, string> = {};
+    for (const [k, v] of memorySignedMap.entries()) {
+      mediaSignedUrls[k] = v;
+    }
+
+    let audioSignedUrl = '';
+    for (const [, v] of audioSignedMap.entries()) {
+      audioSignedUrl = v;
+      break;
+    }
+    for (const [k, v] of audioSignedMap.entries()) {
+      mediaSignedUrls[k] = v;
+    }
+
+    return {
+      kdfSalt: settings.kdf_salt,
+      wrappedDek,
+      encryptedPayload: settings.encrypted_payload,
+      mediaSignedUrls,
+      audioSignedUrl,
+    };
+  } catch {
+    return null;
   }
 }
 

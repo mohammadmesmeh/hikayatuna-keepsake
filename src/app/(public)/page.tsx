@@ -4,24 +4,24 @@ import { hasValidOwnerSession, hasValidSession } from '@/lib/auth/session';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [isAuthenticated, isOwner] = await Promise.all([
+  const [isAuthenticated, isOwner, publicGateData] = await Promise.all([
     hasValidSession(),
     hasValidOwnerSession(),
+    getPublicGateData(),
   ]);
 
-  const [publicGateData, initialWebsiteData] = await Promise.all([
-    getPublicGateData(),
-    isAuthenticated
-      ? getWebsiteTemplateData(undefined, { includeDrafts: isOwner })
-      : Promise.resolve(null),
-  ]);
+  // In E2EE mode, decryption requires the browser-held wrappingKey from password entry
+  const canPreloadPlaintext = isAuthenticated && !publicGateData.e2eeEnabled;
+  const initialWebsiteData = canPreloadPlaintext
+    ? await getWebsiteTemplateData(undefined, { includeDrafts: isOwner })
+    : null;
 
   return (
     <WebsiteTemplate
       publicGateData={publicGateData}
       initialWebsiteData={initialWebsiteData}
-      initialAuthenticated={isAuthenticated}
-      initialIsOwner={isOwner}
+      initialAuthenticated={canPreloadPlaintext}
+      initialIsOwner={canPreloadPlaintext ? isOwner : false}
     />
   );
 }

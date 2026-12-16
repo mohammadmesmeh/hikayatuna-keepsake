@@ -91,19 +91,39 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as { password?: unknown };
-    const attempt = typeof body.password === 'string' ? body.password : '';
+    const body = (await request.json()) as { password?: unknown; authKey?: unknown };
+    const passwordAttempt = typeof body.password === 'string' ? body.password : '';
+    const authKeyAttempt = typeof body.authKey === 'string' ? body.authKey : '';
+    const attempt = authKeyAttempt.trim() || passwordAttempt;
 
     if (!attempt.trim() || attempt.length > MAX_PASSWORD_LENGTH) {
       return NextResponse.json({ valid: false }, { status: 200 });
     }
 
-    if (OWNER_EDIT_PASSWORD && safeCompareExact(attempt, OWNER_EDIT_PASSWORD)) {
-      return buildAuthenticatedResponse(true);
-    }
-
     const supabase = await createSupabaseServerClient();
     if (supabase) {
+      const { data: gateStatus } = await supabase
+        .from('public_site_settings')
+        .select('e2ee_enabled, owner_password_configured')
+        .limit(1)
+        .maybeSingle();
+
+      const ownerConfigured = Boolean(
+        (gateStatus as { owner_password_configured?: boolean } | null)?.owner_password_configured,
+      );
+
+      if (ownerConfigured) {
+        const { data: ownerValid, error: ownerErr } = await supabase.rpc(
+          'verify_owner_password',
+          { attempt },
+        );
+        if (!ownerErr && ownerValid === true) {
+          return buildAuthenticatedResponse(true);
+        }
+      } else if (OWNER_EDIT_PASSWORD && safeCompareExact(attempt, OWNER_EDIT_PASSWORD)) {
+        return buildAuthenticatedResponse(true);
+      }
+
       const { data, error } = await supabase.rpc('verify_site_password', {
         attempt,
       });
@@ -120,6 +140,10 @@ export async function POST(request: Request) {
     }
 
     // Static demo mode before Supabase is connected
+    if (OWNER_EDIT_PASSWORD && safeCompareExact(attempt, OWNER_EDIT_PASSWORD)) {
+      return buildAuthenticatedResponse(true);
+    }
+
     const valid = safeCompareStrings(attempt, DEFAULT_DEMO_PASSWORD);
     if (!valid) {
       return NextResponse.json({ valid: false }, { status: 200 });

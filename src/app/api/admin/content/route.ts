@@ -49,8 +49,26 @@ export async function PUT(request: Request) {
   try {
     const payload = (await request.json()) as {
       data?: WebsiteTemplateData;
+      encryptedPayload?: unknown;
       newVisitorPassword?: unknown;
     };
+
+    const encryptedPayload =
+      typeof payload.encryptedPayload === 'string' ? payload.encryptedPayload.trim() : '';
+
+    if (encryptedPayload) {
+      const { error: encErr } = await admin
+        .from('site_settings')
+        .update({ encrypted_payload: encryptedPayload })
+        .not('id', 'is', null);
+
+      if (encErr) {
+        return NextResponse.json({ error: encErr.message }, { status: 500 });
+      }
+
+      return NextResponse.json({ ok: true, e2eeSaved: true }, { status: 200 });
+    }
+
     const data = payload.data;
     const newVisitorPassword =
       typeof payload.newVisitorPassword === 'string' ? payload.newVisitorPassword.trim() : '';

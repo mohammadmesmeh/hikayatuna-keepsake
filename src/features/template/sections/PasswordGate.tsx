@@ -3,15 +3,24 @@
 import { useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
+import { deriveKeysFromPassword } from '@/lib/crypto/e2ee';
 import type { CoupleProfile, PasswordGateData } from '../types/template.types';
 
 interface PasswordGateProps {
   couple: Pick<CoupleProfile, 'groomNameEn' | 'brideNameEn'>;
   data: PasswordGateData;
-  onUnlock: () => Promise<void> | void;
+  e2eeEnabled?: boolean;
+  kdfSalt?: string | null;
+  onUnlock: (wrappingKey: CryptoKey | null) => Promise<void> | void;
 }
 
-export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
+export function PasswordGate({
+  couple,
+  data,
+  e2eeEnabled = false,
+  kdfSalt = null,
+  onUnlock,
+}: PasswordGateProps) {
   const prefersReducedMotion = useReducedMotion();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -25,15 +34,24 @@ export function PasswordGate({ couple, data, onUnlock }: PasswordGateProps) {
     setError(null);
 
     try {
+      let wrappingKey: CryptoKey | null = null;
+      let bodyPayload: { password?: string; authKey?: string } = { password };
+
+      if (e2eeEnabled && kdfSalt) {
+        const derived = await deriveKeysFromPassword(password, kdfSalt);
+        wrappingKey = derived.wrappingKey;
+        bodyPayload = { authKey: derived.authKey };
+      }
+
       const response = await fetch('/api/verify-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(bodyPayload),
       });
 
       const result = (await response.json()) as { valid?: boolean; error?: string };
       if (response.ok && result.valid) {
-        await onUnlock();
+        await onUnlock(wrappingKey);
         return;
       }
       setError(result.error || data.errorMessage);
