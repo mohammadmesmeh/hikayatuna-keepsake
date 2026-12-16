@@ -29,13 +29,6 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
     if (!section || !stage) return;
 
     return createScrollScene(section, () => {
-      gsap.from(heroTextRef.current, {
-        y: 28,
-        opacity: 0,
-        duration: 1.1,
-        ease: 'power3.out',
-      });
-
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
@@ -44,11 +37,13 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
           pin: true,
           scrub: 1,
           anticipatePin: 1,
+          invalidateOnRefresh: true,
         },
       });
 
-      tl.to(
+      tl.fromTo(
         frameLeftRef.current,
+        { z: 0, x: 0, y: 0, rotationZ: -8, rotationY: 0, opacity: 1 },
         {
           z: 520,
           x: -160,
@@ -60,8 +55,9 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
         },
         0,
       )
-        .to(
+        .fromTo(
           frameRightRef.current,
+          { z: 0, x: 0, y: 0, rotationZ: 8, rotationY: 0, opacity: 1 },
           {
             z: 540,
             x: 160,
@@ -73,8 +69,9 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
           },
           0.04,
         )
-        .to(
+        .fromTo(
           frameCenterRef.current,
+          { z: 0, y: 0, scale: 1, opacity: 1 },
           {
             z: 680,
             y: -40,
@@ -84,8 +81,9 @@ export function OpeningTunnel({ id, couple, data }: OpeningTunnelProps) {
           },
           0.08,
         )
-        .to(
+        .fromTo(
           heroTextRef.current,
+          { z: 0, scale: 1, opacity: 1 },
           {
             z: 360,
             scale: 1.24,
