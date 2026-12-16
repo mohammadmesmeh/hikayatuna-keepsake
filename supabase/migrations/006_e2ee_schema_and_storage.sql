@@ -46,7 +46,7 @@ select
   updated_at
 from public.site_settings;
 
-grant select on public.public_site_settings to anon, authenticated;
+grant select on public.public_site_settings to anon, authenticated, service_role;
 
 -- Verify owner password (or E2EE owner authKey) server-side
 create or replace function public.verify_owner_password(attempt text)
