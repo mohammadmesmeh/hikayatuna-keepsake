@@ -434,7 +434,11 @@ export function WebsiteTemplate({
       setIsLoggingOut(true);
       try {
         audioPlayer.stop();
-        await fetch('/api/logout', { method: 'POST' });
+        await fetch('/api/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ siteId }),
+        });
       } finally {
         dekRef.current = null;
         clearLocalDekSession(siteId);

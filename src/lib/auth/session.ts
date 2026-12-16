@@ -6,6 +6,18 @@ export const SESSION_COOKIE_NAME = 'hikayatuna_session';
 export const OWNER_SESSION_COOKIE_NAME = 'hikayatuna_owner_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours (1 day)
 
+export function getSessionCookieName(siteId: string = PRIMARY_SITE_ID): string {
+  return siteId === PRIMARY_SITE_ID
+    ? SESSION_COOKIE_NAME
+    : `${SESSION_COOKIE_NAME}_${siteId.replace(/[^a-z0-9_-]/gi, '_')}`;
+}
+
+export function getOwnerSessionCookieName(siteId: string = PRIMARY_SITE_ID): string {
+  return siteId === PRIMARY_SITE_ID
+    ? OWNER_SESSION_COOKIE_NAME
+    : `${OWNER_SESSION_COOKIE_NAME}_${siteId.replace(/[^a-z0-9_-]/gi, '_')}`;
+}
+
 interface SessionPayload {
   v: 1;
   role: 'visitor' | 'owner';
@@ -143,14 +155,14 @@ export function verifyOwnerSessionToken(
 
 export async function hasValidSession(siteId: string = PRIMARY_SITE_ID): Promise<boolean> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const token = cookieStore.get(getSessionCookieName(siteId))?.value;
   return verifySessionToken(token, siteId);
 }
 
 export async function hasValidOwnerSession(siteId: string = PRIMARY_SITE_ID): Promise<boolean> {
   const cookieStore = await cookies();
-  const visitorToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const ownerToken = cookieStore.get(OWNER_SESSION_COOKIE_NAME)?.value;
+  const visitorToken = cookieStore.get(getSessionCookieName(siteId))?.value;
+  const ownerToken = cookieStore.get(getOwnerSessionCookieName(siteId))?.value;
   return verifySessionToken(visitorToken, siteId) && verifyOwnerSessionToken(ownerToken, siteId);
 }
 

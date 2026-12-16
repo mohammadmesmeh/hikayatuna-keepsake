@@ -1,6 +1,13 @@
 export const PRIMARY_SITE_ID = 'hikayatuna-keepsake-v1';
 
-export const DEMO_SITE_IDS = ['demo-1', 'demo-2', 'demo-3', 'demo-4'] as const;
+export const DEMO_SITE_IDS = [
+  'demo-1',
+  'demo-2',
+  'demo-3',
+  'demo-4',
+  'demo-5',
+  'demo-6',
+] as const;
 
 export const ALLOWED_SITE_IDS = new Set<string>([PRIMARY_SITE_ID, ...DEMO_SITE_IDS]);
 
@@ -32,6 +39,10 @@ export function getInitialOwnerPasswordForSite(siteId: string): string {
       return process.env.SITE_OWNER_KEY_DEMO_3?.trim() || '';
     case 'demo-4':
       return process.env.SITE_OWNER_KEY_DEMO_4?.trim() || '';
+    case 'demo-5':
+      return process.env.SITE_OWNER_KEY_DEMO_5?.trim() || '';
+    case 'demo-6':
+      return process.env.SITE_OWNER_KEY_DEMO_6?.trim() || '';
     default:
       return '';
   }

@@ -3,9 +3,9 @@ import { NextResponse } from 'next/server';
 import {
   createOwnerSessionToken,
   createSessionToken,
+  getOwnerSessionCookieName,
+  getSessionCookieName,
   getSessionCookieOptions,
-  OWNER_SESSION_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
 } from '@/lib/auth/session';
 import { getInitialOwnerPasswordForSite, resolveSiteId } from '@/lib/config/sites';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -60,16 +60,16 @@ function safeCompareExact(a: string, b: string): boolean {
 function buildAuthenticatedResponse(siteId: string, isOwner: boolean) {
   const token = createSessionToken(siteId);
   const response = NextResponse.json({ valid: true, isOwner }, { status: 200 });
-  response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+  response.cookies.set(getSessionCookieName(siteId), token, getSessionCookieOptions());
 
   if (isOwner) {
     response.cookies.set(
-      OWNER_SESSION_COOKIE_NAME,
+      getOwnerSessionCookieName(siteId),
       createOwnerSessionToken(siteId),
       getSessionCookieOptions(),
     );
   } else {
-    response.cookies.set(OWNER_SESSION_COOKIE_NAME, '', getSessionCookieOptions(0));
+    response.cookies.set(getOwnerSessionCookieName(siteId), '', getSessionCookieOptions(0));
   }
 
   return response;
