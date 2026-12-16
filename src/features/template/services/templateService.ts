@@ -291,9 +291,7 @@ export async function getWebsiteTemplateData(
   void slug;
 
   const includeDrafts = Boolean(options?.includeDrafts);
-  const supabase = includeDrafts
-    ? (createSupabaseAdminClient() ?? (await createSupabaseServerClient()))
-    : await createSupabaseServerClient();
+  const supabase = createSupabaseAdminClient() ?? (await createSupabaseServerClient());
 
   if (!supabase) {
     return DEFAULT_WEBSITE_DATA;
