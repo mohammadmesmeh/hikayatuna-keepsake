@@ -32,6 +32,8 @@ import {
   decryptBinaryToBlobUrl,
   decryptJsonPayload,
   encryptJsonPayload,
+  exportDekJwk,
+  importDekJwk,
   unwrapDek,
 } from '@/lib/crypto/e2ee';
 import {
@@ -55,10 +57,149 @@ const ClickLoveBurst = dynamic(
 
 type VisitorStep = 'love-question' | 'password' | 'intro' | 'main';
 
+const E2EE_SESSION_STORAGE_KEY = 'hikayatuna_e2ee_session';
+const E2EE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function saveLocalDekSession(dek: CryptoKey) {
+  try {
+    const dekJwk = await exportDekJwk(dek);
+    window.localStorage.setItem(
+      E2EE_SESSION_STORAGE_KEY,
+      JSON.stringify({ dekJwk, expiresAt: Date.now() + E2EE_SESSION_TTL_MS }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearLocalDekSession() {
+  try {
+    window.localStorage.removeItem(E2EE_SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+async function hydrateE2EEPackage(
+  pkg: E2EEEncryptedPackage,
+  dek: CryptoKey,
+): Promise<WebsiteTemplateData> {
+  const decryptedData = await decryptJsonPayload<WebsiteTemplateData>(
+    dek,
+    pkg.encryptedPayload,
+  );
+
+  const decryptFrame = async (media: WebsiteMedia): Promise<WebsiteMedia> => {
+    const path = media.storagePath;
+    if (!path) return media;
+    const signedUrl = pkg.mediaSignedUrls[path];
+    if (!signedUrl) return media;
+    try {
+      const blobUrl = await decryptBinaryToBlobUrl(dek, signedUrl, 'image/webp');
+      return { ...media, src: blobUrl };
+    } catch {
+      return media;
+    }
+  };
+
+  const [
+    openingLeft,
+    openingRight,
+    openingCenter,
+    firstMonthPhoto,
+    tornBackdrop,
+    tornTaped,
+    stripTop,
+    stripBottom,
+    memoriesItems,
+    decryptedAudioUrl,
+  ] = await Promise.all([
+    decryptFrame(decryptedData.sections.opening.data.leftFrame),
+    decryptFrame(decryptedData.sections.opening.data.rightFrame),
+    decryptFrame(decryptedData.sections.opening.data.centerFrame),
+    decryptFrame(decryptedData.sections.firstMonth.data.photo),
+    decryptFrame(decryptedData.sections.tornNote.data.backdropPhoto),
+    decryptFrame(decryptedData.sections.tornNote.data.tapedPhoto),
+    decryptFrame(decryptedData.sections.photoStrip.data.topFrame),
+    decryptFrame(decryptedData.sections.photoStrip.data.bottomFrame),
+    Promise.all(
+      decryptedData.sections.memories.data.items.map(async (item) => ({
+        ...item,
+        media: await decryptFrame(item.media),
+      })),
+    ),
+    (async () => {
+      const audioPath = decryptedData.sections.future.data.audio.storagePath;
+      const signedAudio = audioPath ? pkg.mediaSignedUrls[audioPath] : pkg.audioSignedUrl;
+      if (!signedAudio) return decryptedData.sections.future.data.audio.url;
+      try {
+        return await decryptBinaryToBlobUrl(
+          dek,
+          signedAudio,
+          decryptedData.sections.future.data.audio.mimeType || 'audio/mpeg',
+        );
+      } catch {
+        return decryptedData.sections.future.data.audio.url;
+      }
+    })(),
+  ]);
+
+  return {
+    ...decryptedData,
+    sections: {
+      ...decryptedData.sections,
+      opening: {
+        ...decryptedData.sections.opening,
+        data: {
+          ...decryptedData.sections.opening.data,
+          leftFrame: openingLeft,
+          rightFrame: openingRight,
+          centerFrame: openingCenter,
+        },
+      },
+      firstMonth: {
+        ...decryptedData.sections.firstMonth,
+        data: { ...decryptedData.sections.firstMonth.data, photo: firstMonthPhoto },
+      },
+      memories: {
+        ...decryptedData.sections.memories,
+        data: { ...decryptedData.sections.memories.data, items: memoriesItems },
+      },
+      tornNote: {
+        ...decryptedData.sections.tornNote,
+        data: {
+          ...decryptedData.sections.tornNote.data,
+          backdropPhoto: tornBackdrop,
+          tapedPhoto: tornTaped,
+        },
+      },
+      photoStrip: {
+        ...decryptedData.sections.photoStrip,
+        data: {
+          ...decryptedData.sections.photoStrip.data,
+          topFrame: stripTop,
+          bottomFrame: stripBottom,
+        },
+      },
+      future: {
+        ...decryptedData.sections.future,
+        data: {
+          ...decryptedData.sections.future.data,
+          audio: {
+            ...decryptedData.sections.future.data.audio,
+            url: decryptedAudioUrl,
+          },
+        },
+      },
+    },
+  };
+}
+
 interface WebsiteTemplateProps {
   publicGateData: PublicGateData;
   initialWebsiteData: WebsiteTemplateData | null;
   initialAuthenticated: boolean;
+  initialHasSession?: boolean;
   initialIsOwner?: boolean;
 }
 
@@ -66,6 +207,7 @@ export function WebsiteTemplate({
   publicGateData,
   initialWebsiteData,
   initialAuthenticated,
+  initialHasSession = false,
   initialIsOwner = false,
 }: WebsiteTemplateProps) {
   const [websiteData, setWebsiteData] = useState<WebsiteTemplateData | null>(initialWebsiteData);
@@ -90,11 +232,79 @@ export function WebsiteTemplate({
   const [step, setStep] = useState<VisitorStep>(
     initialAuthenticated && initialWebsiteData ? 'main' : 'love-question',
   );
+  const [isRestoringSession, setIsRestoringSession] = useState(
+    Boolean(initialHasSession && publicGateData.e2eeEnabled && !initialWebsiteData),
+  );
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const dekRef = useRef<CryptoKey | null>(null);
+
+  useEffect(() => {
+    if (!initialHasSession || !publicGateData.e2eeEnabled || initialWebsiteData) {
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const raw = window.localStorage.getItem(E2EE_SESSION_STORAGE_KEY);
+        if (!raw) {
+          if (!cancelled) setIsRestoringSession(false);
+          return;
+        }
+        const parsed = JSON.parse(raw) as { dekJwk?: JsonWebKey; expiresAt?: number };
+        if (!parsed.dekJwk || !parsed.expiresAt || Date.now() >= parsed.expiresAt) {
+          clearLocalDekSession();
+          if (!cancelled) setIsRestoringSession(false);
+          return;
+        }
+
+        const dek = await importDekJwk(parsed.dekJwk);
+        const response = await fetch('/api/website-content', {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        if (!response.ok) {
+          if (!cancelled) setIsRestoringSession(false);
+          return;
+        }
+
+        const payload = (await response.json()) as {
+          e2eeEnabled?: boolean;
+          e2eePackage?: E2EEEncryptedPackage;
+          isOwner?: boolean;
+        };
+
+        if (!payload.e2eeEnabled || !payload.e2eePackage) {
+          if (!cancelled) setIsRestoringSession(false);
+          return;
+        }
+
+        const hydrated = await hydrateE2EEPackage(payload.e2eePackage, dek);
+        if (cancelled) return;
+
+        dekRef.current = dek;
+        setE2eeEnabled(true);
+        setKdfSalt(payload.e2eePackage.kdfSalt);
+        if (payload.isOwner) {
+          setWrappedDekOwner(payload.e2eePackage.wrappedDek);
+        }
+        setWebsiteData(hydrated);
+        setIsOwner(Boolean(payload.isOwner));
+        setStep('main');
+      } catch {
+        clearLocalDekSession();
+      } finally {
+        if (!cancelled) setIsRestoringSession(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialHasSession, initialWebsiteData, publicGateData.e2eeEnabled]);
 
   const audioConfig = websiteData?.sections.future.data.audio;
   const audioPlayer = useAudioPlayer({
@@ -182,116 +392,9 @@ export function WebsiteTemplate({
       const pkg = payload.e2eePackage;
       const dek = await unwrapDek(pkg.wrappedDek, wrappingKey);
       dekRef.current = dek;
+      await saveLocalDekSession(dek);
 
-      const decryptedData = await decryptJsonPayload<WebsiteTemplateData>(
-        dek,
-        pkg.encryptedPayload,
-      );
-
-      const decryptFrame = async (media: WebsiteMedia): Promise<WebsiteMedia> => {
-        const path = media.storagePath;
-        if (!path) return media;
-        const signedUrl = pkg.mediaSignedUrls[path];
-        if (!signedUrl) return media;
-        try {
-          const blobUrl = await decryptBinaryToBlobUrl(dek, signedUrl, 'image/webp');
-          return { ...media, src: blobUrl };
-        } catch {
-          return media;
-        }
-      };
-
-      const [
-        openingLeft,
-        openingRight,
-        openingCenter,
-        firstMonthPhoto,
-        tornBackdrop,
-        tornTaped,
-        stripTop,
-        stripBottom,
-        memoriesItems,
-        decryptedAudioUrl,
-      ] = await Promise.all([
-        decryptFrame(decryptedData.sections.opening.data.leftFrame),
-        decryptFrame(decryptedData.sections.opening.data.rightFrame),
-        decryptFrame(decryptedData.sections.opening.data.centerFrame),
-        decryptFrame(decryptedData.sections.firstMonth.data.photo),
-        decryptFrame(decryptedData.sections.tornNote.data.backdropPhoto),
-        decryptFrame(decryptedData.sections.tornNote.data.tapedPhoto),
-        decryptFrame(decryptedData.sections.photoStrip.data.topFrame),
-        decryptFrame(decryptedData.sections.photoStrip.data.bottomFrame),
-        Promise.all(
-          decryptedData.sections.memories.data.items.map(async (item) => ({
-            ...item,
-            media: await decryptFrame(item.media),
-          })),
-        ),
-        (async () => {
-          const audioPath = decryptedData.sections.future.data.audio.storagePath;
-          const signedAudio = audioPath ? pkg.mediaSignedUrls[audioPath] : pkg.audioSignedUrl;
-          if (!signedAudio) return decryptedData.sections.future.data.audio.url;
-          try {
-            return await decryptBinaryToBlobUrl(
-              dek,
-              signedAudio,
-              decryptedData.sections.future.data.audio.mimeType || 'audio/mpeg',
-            );
-          } catch {
-            return decryptedData.sections.future.data.audio.url;
-          }
-        })(),
-      ]);
-
-      const hydrated: WebsiteTemplateData = {
-        ...decryptedData,
-        sections: {
-          ...decryptedData.sections,
-          opening: {
-            ...decryptedData.sections.opening,
-            data: {
-              ...decryptedData.sections.opening.data,
-              leftFrame: openingLeft,
-              rightFrame: openingRight,
-              centerFrame: openingCenter,
-            },
-          },
-          firstMonth: {
-            ...decryptedData.sections.firstMonth,
-            data: { ...decryptedData.sections.firstMonth.data, photo: firstMonthPhoto },
-          },
-          memories: {
-            ...decryptedData.sections.memories,
-            data: { ...decryptedData.sections.memories.data, items: memoriesItems },
-          },
-          tornNote: {
-            ...decryptedData.sections.tornNote,
-            data: {
-              ...decryptedData.sections.tornNote.data,
-              backdropPhoto: tornBackdrop,
-              tapedPhoto: tornTaped,
-            },
-          },
-          photoStrip: {
-            ...decryptedData.sections.photoStrip,
-            data: {
-              ...decryptedData.sections.photoStrip.data,
-              topFrame: stripTop,
-              bottomFrame: stripBottom,
-            },
-          },
-          future: {
-            ...decryptedData.sections.future,
-            data: {
-              ...decryptedData.sections.future.data,
-              audio: {
-                ...decryptedData.sections.future.data.audio,
-                url: decryptedAudioUrl,
-              },
-            },
-          },
-        },
-      };
+      const hydrated = await hydrateE2EEPackage(pkg, dek);
 
       setE2eeEnabled(true);
       setKdfSalt(pkg.kdfSalt);
@@ -322,6 +425,7 @@ export function WebsiteTemplate({
         await fetch('/api/logout', { method: 'POST' });
       } finally {
         dekRef.current = null;
+        clearLocalDekSession();
         setWebsiteData(null);
         setIsOwner(false);
         setEditMode(false);
@@ -478,7 +582,16 @@ export function WebsiteTemplate({
       <ClickLoveBurst />
 
       <AnimatePresence mode="wait">
-        {step === 'love-question' && (
+        {isRestoringSession && (
+          <div
+            key="restoring-session"
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-espresso-brown"
+          >
+            <Loader2 className="h-7 w-7 animate-spin text-aged-gold" aria-label="جاري استعادة الجلسة" />
+          </div>
+        )}
+
+        {!isRestoringSession && step === 'love-question' && (
           <LoveGate
             key="step-love-question"
             couple={publicGateData.coupleNames}
@@ -487,7 +600,7 @@ export function WebsiteTemplate({
           />
         )}
 
-        {step === 'password' && (
+        {!isRestoringSession && step === 'password' && (
           <PasswordGate
             key="step-password"
             couple={publicGateData.coupleNames}
@@ -498,7 +611,7 @@ export function WebsiteTemplate({
           />
         )}
 
-        {step === 'intro' && websiteData && (
+        {!isRestoringSession && step === 'intro' && websiteData && (
           <RomanticIntroScreen
             key="step-intro"
             couple={websiteData.couple}
@@ -576,6 +689,7 @@ export function WebsiteTemplate({
           websiteData={websiteData}
           onSuccess={(res) => {
             dekRef.current = res.dek;
+            void saveLocalDekSession(res.dek);
             setKdfSalt(res.kdfSalt);
             setWrappedDekOwner(res.wrappedDekOwner);
             setWrappedDekVisitor(res.wrappedDekVisitor);

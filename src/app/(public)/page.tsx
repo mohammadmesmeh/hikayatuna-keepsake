@@ -21,6 +21,7 @@ export default async function HomePage() {
       publicGateData={publicGateData}
       initialWebsiteData={initialWebsiteData}
       initialAuthenticated={canPreloadPlaintext}
+      initialHasSession={isAuthenticated}
       initialIsOwner={canPreloadPlaintext ? isOwner : false}
     />
   );

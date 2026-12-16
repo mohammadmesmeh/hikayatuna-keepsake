@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 
 export const SESSION_COOKIE_NAME = 'hikayatuna_session';
 export const OWNER_SESSION_COOKIE_NAME = 'hikayatuna_owner_session';
-export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+export const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours (1 day)
 
 interface SessionPayload {
   v: 1;
