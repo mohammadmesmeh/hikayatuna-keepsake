@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { deriveKeysFromPassword } from '@/lib/crypto/e2ee';
 import type { CoupleProfile, PasswordGateData } from '../types/template.types';
 
@@ -23,6 +23,7 @@ export function PasswordGate({
 }: PasswordGateProps) {
   const prefersReducedMotion = useReducedMotion();
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -100,19 +101,34 @@ export function PasswordGate({
             <label htmlFor="keepsake-password" className="sr-only">
               {data.title}
             </label>
-            <input
-              id="keepsake-password"
-              type="password"
-              autoFocus
-              disabled={isSubmitting}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder={data.placeholder}
-              className="w-full min-h-12 px-5 py-3 rounded-xl bg-espresso-brown/85 border border-aged-gold/40 text-antique-cream placeholder:text-warm-parchment/45 text-center font-body text-body-md focus:outline-none focus:border-aged-gold focus:ring-2 focus:ring-aged-gold/30 transition-colors disabled:opacity-60"
-            />
+            <div className="relative">
+              <input
+                id="keepsake-password"
+                type={showPassword ? 'text' : 'password'}
+                autoFocus
+                disabled={isSubmitting}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder={data.placeholder}
+                className="w-full min-h-12 px-12 py-3 rounded-xl bg-espresso-brown/85 border border-aged-gold/40 text-antique-cream placeholder:text-warm-parchment/45 text-center font-body text-body-md focus:outline-none focus:border-aged-gold focus:ring-2 focus:ring-aged-gold/30 transition-colors disabled:opacity-60"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 left-3 flex items-center justify-center text-aged-gold/75 hover:text-aged-gold cursor-pointer focus-visible:outline-none"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
             {error && (
               <p role="alert" className="font-handwritten text-base text-rose-blush">
                 {error}
