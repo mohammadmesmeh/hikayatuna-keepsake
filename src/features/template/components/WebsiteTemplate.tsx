@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import { Loader2, Mic, Pause, Play } from 'lucide-react';
+import { Loader2, LogOut, Mic, Pause, Play } from 'lucide-react';
 import { useAudioPlayer } from '@/features/audio/hooks/useAudioPlayer';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '@/lib/motion';
 import { LoveGate } from '../sections/LoveGate';
@@ -642,23 +642,38 @@ export function WebsiteTemplate({
         )}
       </AnimatePresence>
 
-      {/* Subtle floating voice-note control */}
-      {isMainVisible && audioPlayer.hasAudio && (
-        <button
-          type="button"
-          onClick={audioPlayer.togglePlay}
-          aria-label={audioPlayer.playing ? 'إيقاف الرسالة الصوتية' : 'تشغيل الرسالة الصوتية'}
-          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-aged-gold/45 bg-espresso-brown/85 backdrop-blur-md text-antique-cream shadow-lg cursor-pointer hover:border-aged-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold"
-        >
-          {audioPlayer.loading ? (
-            <Loader2 className="w-4 h-4 text-aged-gold animate-spin" aria-hidden="true" />
-          ) : audioPlayer.playing ? (
-            <Pause className="w-4 h-4 text-aged-gold" aria-hidden="true" />
-          ) : (
-            <Play className="w-4 h-4 text-aged-gold" aria-hidden="true" />
+      {/* Subtle bottom-left floating controls (voice-note + logout) */}
+      {isMainVisible && (
+        <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2">
+          {audioPlayer.hasAudio && (
+            <button
+              type="button"
+              onClick={audioPlayer.togglePlay}
+              aria-label={audioPlayer.playing ? 'إيقاف الرسالة الصوتية' : 'تشغيل الرسالة الصوتية'}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-aged-gold/45 bg-espresso-brown/85 backdrop-blur-md text-antique-cream shadow-lg cursor-pointer hover:border-aged-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold"
+            >
+              {audioPlayer.loading ? (
+                <Loader2 className="w-4 h-4 text-aged-gold animate-spin" aria-hidden="true" />
+              ) : audioPlayer.playing ? (
+                <Pause className="w-4 h-4 text-aged-gold" aria-hidden="true" />
+              ) : (
+                <Play className="w-4 h-4 text-aged-gold" aria-hidden="true" />
+              )}
+              <Mic className="w-3.5 h-3.5 text-aged-gold/80" aria-hidden="true" />
+            </button>
           )}
-          <Mic className="w-3.5 h-3.5 text-aged-gold/80" aria-hidden="true" />
-        </button>
+
+          <button
+            type="button"
+            disabled={isLoggingOut}
+            onClick={() => void handleLogout('password')}
+            aria-label="تسجيل الخروج"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-aged-gold/35 bg-espresso-brown/85 backdrop-blur-md text-aged-gold/90 font-arabic-modern text-xs shadow-lg cursor-pointer hover:border-aged-gold hover:text-antique-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold disabled:opacity-60"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>خروج</span>
+          </button>
+        </div>
       )}
 
       {/* Owner-only simple Edit Mode toolbar */}
