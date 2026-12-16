@@ -47,10 +47,20 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const payload = (await request.json()) as { data?: WebsiteTemplateData };
+    const payload = (await request.json()) as {
+      data?: WebsiteTemplateData;
+      newVisitorPassword?: unknown;
+    };
     const data = payload.data;
+    const newVisitorPassword =
+      typeof payload.newVisitorPassword === 'string' ? payload.newVisitorPassword.trim() : '';
+
     if (!data || !data.sections || !data.couple) {
       return NextResponse.json({ error: 'بيانات القالب غير مكتملة.' }, { status: 400 });
+    }
+
+    if (newVisitorPassword.length > 128) {
+      return NextResponse.json({ error: 'كلمة المرور طويلة جداً.' }, { status: 400 });
     }
 
     // 1. Upsert site_settings
@@ -86,6 +96,21 @@ export async function PUT(request: Request) {
 
     if (settingsError) {
       return NextResponse.json({ error: settingsError.message }, { status: 500 });
+    }
+
+    if (newVisitorPassword) {
+      const { error: passwordError } = await admin.rpc('set_site_password', {
+        new_password: newVisitorPassword,
+      });
+      if (passwordError) {
+        return NextResponse.json(
+          {
+            error:
+              'تعذر تحديث كلمة مرور الزوار. تأكد من تشغيل 004_set_site_password_rpc.sql في Supabase SQL Editor.',
+          },
+          { status: 500 },
+        );
+      }
     }
 
     // 2. Upsert website_sections with order and sanitized content
@@ -158,23 +183,50 @@ export async function PUT(request: Request) {
       await admin.from('memories').delete().in('id', idsToDelete);
     }
 
-    const memoryRows = data.sections.memories.data.items.map((item, index) => ({
-      ...(isUuid(item.id) ? { id: item.id } : {}),
-      sort_order: index,
-      memory_number: item.number ?? String(index + 1).padStart(2, '0'),
-      title: item.title ?? null,
-      date_label: item.date ?? null,
-      note: item.note ?? null,
-      romantic_message: item.romanticMessage ?? null,
-      image_path: item.media.storagePath ?? (item.media.src.startsWith('/') ? item.media.src : null),
-      image_alt: item.media.alt || item.title || 'ذكرى',
-      is_published: item.isPublished ?? true,
-    }));
+    const existingMemoryRows = data.sections.memories.data.items
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => isUuid(item.id))
+      .map(({ item, index }) => ({
+        id: item.id,
+        sort_order: index,
+        memory_number: item.number ?? String(index + 1).padStart(2, '0'),
+        title: item.title ?? null,
+        date_label: item.date ?? null,
+        note: item.note ?? null,
+        romantic_message: item.romanticMessage ?? null,
+        image_path:
+          item.media.storagePath ?? (item.media.src.startsWith('/') ? item.media.src : null),
+        image_alt: item.media.alt || item.title || 'ذكرى',
+        is_published: item.isPublished ?? true,
+      }));
 
-    if (memoryRows.length > 0) {
-      const { error: memoriesError } = await admin.from('memories').upsert(memoryRows);
-      if (memoriesError) {
-        return NextResponse.json({ error: memoriesError.message }, { status: 500 });
+    const newMemoryRows = data.sections.memories.data.items
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => !isUuid(item.id))
+      .map(({ item, index }) => ({
+        sort_order: index,
+        memory_number: item.number ?? String(index + 1).padStart(2, '0'),
+        title: item.title ?? null,
+        date_label: item.date ?? null,
+        note: item.note ?? null,
+        romantic_message: item.romanticMessage ?? null,
+        image_path:
+          item.media.storagePath ?? (item.media.src.startsWith('/') ? item.media.src : null),
+        image_alt: item.media.alt || item.title || 'ذكرى',
+        is_published: item.isPublished ?? true,
+      }));
+
+    if (existingMemoryRows.length > 0) {
+      const { error: upsertError } = await admin.from('memories').upsert(existingMemoryRows);
+      if (upsertError) {
+        return NextResponse.json({ error: upsertError.message }, { status: 500 });
+      }
+    }
+
+    if (newMemoryRows.length > 0) {
+      const { error: insertError } = await admin.from('memories').insert(newMemoryRows);
+      if (insertError) {
+        return NextResponse.json({ error: insertError.message }, { status: 500 });
       }
     }
 

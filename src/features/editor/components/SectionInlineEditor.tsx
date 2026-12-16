@@ -25,8 +25,46 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 interface SectionInlineEditorProps {
   target: EditableTarget;
   data: WebsiteTemplateData;
+  newVisitorPassword: string;
+  onNewVisitorPasswordChange: (value: string) => void;
   onChange: (next: WebsiteTemplateData) => void;
   onClose: () => void;
+}
+
+function toDatetimeLocalValue(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function DateTimeField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (iso: string) => void;
+}) {
+  return (
+    <label className="block text-right">
+      <span className="mb-1 block font-arabic-modern text-xs text-soft-cream/85">{label}</span>
+      <input
+        dir="ltr"
+        type="datetime-local"
+        value={toDatetimeLocalValue(value)}
+        onChange={(e) => {
+          if (!e.target.value) return;
+          const parsed = new Date(e.target.value);
+          if (!Number.isNaN(parsed.getTime())) {
+            onChange(parsed.toISOString());
+          }
+        }}
+        className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
+      />
+    </label>
+  );
 }
 
 function TextField({
@@ -85,6 +123,8 @@ function clearMedia(media: WebsiteMedia): WebsiteMedia {
 export function SectionInlineEditor({
   target,
   data,
+  newVisitorPassword,
+  onNewVisitorPasswordChange,
   onChange,
   onClose,
 }: SectionInlineEditorProps) {
@@ -262,28 +302,201 @@ export function SectionInlineEditor({
                   onChange={(v) => onChange({ ...data, couple: { ...data.couple, brideNameEn: v } })}
                 />
               </div>
-              <TextField
-                label="تاريخ بداية الحكاية (ISO)"
-                dir="ltr"
+              <DateTimeField
+                label="تاريخ ووقت بداية الحكاية"
                 value={data.couple.storyStartDate}
                 onChange={(v) =>
                   onChange({ ...data, couple: { ...data.couple, storyStartDate: v } })
                 }
               />
+
+              <label className="block text-right">
+                <span className="mb-1 block font-arabic-modern text-xs text-soft-cream/85">
+                  تغيير كلمة مرور الزوار (اتركه فارغاً للإبقاء على الحالية)
+                </span>
+                <input
+                  dir="ltr"
+                  type="password"
+                  value={newVisitorPassword}
+                  onChange={(e) => onNewVisitorPasswordChange(e.target.value)}
+                  placeholder="كلمة مرور جديدة للزوار..."
+                  className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
+                />
+              </label>
+
               <TextField
-                label="عنوان الموقع"
+                label="عنوان الموقع (Tab Title)"
                 value={data.metadata.title}
                 onChange={(v) =>
                   onChange({ ...data, metadata: { ...data.metadata, title: v } })
                 }
               />
-              <TextField
-                label="عنوان شاشة الترحيب"
-                value={data.romanticIntro.title}
-                onChange={(v) =>
-                  onChange({ ...data, romanticIntro: { ...data.romanticIntro, title: v } })
-                }
-              />
+
+              <div className="space-y-3 rounded-xl border border-aged-gold/25 bg-espresso-brown/45 p-3.5">
+                <span className="block font-arabic-modern text-xs font-semibold text-aged-gold">
+                  الشاشة الأولى (بتحبيني؟)
+                </span>
+                <TextField
+                  label="السؤال"
+                  value={data.loveGate.question}
+                  onChange={(v) =>
+                    onChange({ ...data, loveGate: { ...data.loveGate, question: v } })
+                  }
+                />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <TextField
+                    label="نص زر الموافقة"
+                    value={data.loveGate.acceptLabel}
+                    onChange={(v) =>
+                      onChange({ ...data, loveGate: { ...data.loveGate, acceptLabel: v } })
+                    }
+                  />
+                  <TextField
+                    label="نص زر الرفض"
+                    value={data.loveGate.declineLabel}
+                    onChange={(v) =>
+                      onChange({ ...data, loveGate: { ...data.loveGate, declineLabel: v } })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-aged-gold/25 bg-espresso-brown/45 p-3.5">
+                <span className="block font-arabic-modern text-xs font-semibold text-aged-gold">
+                  نصوص شاشة كلمة المرور
+                </span>
+                <TextField
+                  label="العنوان فوق كلمة المرور"
+                  value={data.passwordGate.title}
+                  onChange={(v) =>
+                    onChange({ ...data, passwordGate: { ...data.passwordGate, title: v } })
+                  }
+                />
+                <TextField
+                  label="النص التوضيحي تحت العنوان"
+                  multiline
+                  value={data.passwordGate.subtitle}
+                  onChange={(v) =>
+                    onChange({ ...data, passwordGate: { ...data.passwordGate, subtitle: v } })
+                  }
+                />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <TextField
+                    label="نص خانة الإدخال"
+                    value={data.passwordGate.placeholder}
+                    onChange={(v) =>
+                      onChange({
+                        ...data,
+                        passwordGate: { ...data.passwordGate, placeholder: v },
+                      })
+                    }
+                  />
+                  <TextField
+                    label="نص زر الدخول"
+                    value={data.passwordGate.submitLabel}
+                    onChange={(v) =>
+                      onChange({
+                        ...data,
+                        passwordGate: { ...data.passwordGate, submitLabel: v },
+                      })
+                    }
+                  />
+                </div>
+                <TextField
+                  label="رسالة الخطأ عند كلمة مرور خاطئة"
+                  value={data.passwordGate.errorMessage}
+                  onChange={(v) =>
+                    onChange({
+                      ...data,
+                      passwordGate: { ...data.passwordGate, errorMessage: v },
+                    })
+                  }
+                />
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-aged-gold/25 bg-espresso-brown/45 p-3.5">
+                <span className="block font-arabic-modern text-xs font-semibold text-aged-gold">
+                  شاشة المقدمة الترحيبية (بعد كلمة المرور)
+                </span>
+                <TextField
+                  label="عنوان شاشة الترحيب"
+                  value={data.romanticIntro.title}
+                  onChange={(v) =>
+                    onChange({ ...data, romanticIntro: { ...data.romanticIntro, title: v } })
+                  }
+                />
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-arabic-modern text-xs text-soft-cream/85">
+                      فقرات المقدمة
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...data,
+                          romanticIntro: {
+                            ...data.romanticIntro,
+                            paragraphs: [...data.romanticIntro.paragraphs, ''],
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-full border border-aged-gold/40 px-2.5 py-1 font-arabic-modern text-[11px] text-aged-gold hover:bg-muted-burgundy/40"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>إضافة فقرة</span>
+                    </button>
+                  </div>
+                  {data.romanticIntro.paragraphs.map((p, idx) => (
+                    <div key={idx} className="flex items-start gap-2">
+                      <textarea
+                        dir="rtl"
+                        rows={2}
+                        value={p}
+                        onChange={(e) =>
+                          onChange({
+                            ...data,
+                            romanticIntro: {
+                              ...data.romanticIntro,
+                              paragraphs: data.romanticIntro.paragraphs.map((item, i) =>
+                                i === idx ? e.target.value : item,
+                              ),
+                            },
+                          })
+                        }
+                        className="flex-1 rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
+                      />
+                      {data.romanticIntro.paragraphs.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange({
+                              ...data,
+                              romanticIntro: {
+                                ...data.romanticIntro,
+                                paragraphs: data.romanticIntro.paragraphs.filter(
+                                  (_, i) => i !== idx,
+                                ),
+                              },
+                            })
+                          }
+                          className="mt-2 rounded-full border border-aged-gold/30 p-1.5 text-rose-300"
+                          aria-label="حذف الفقرة"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <TextField
+                  label="نص زر الدخول للموقع"
+                  value={data.romanticIntro.ctaLabel}
+                  onChange={(v) =>
+                    onChange({ ...data, romanticIntro: { ...data.romanticIntro, ctaLabel: v } })
+                  }
+                />
+              </div>
             </>
           )}
 
@@ -357,6 +570,13 @@ export function SectionInlineEditor({
 
           {target === 'counter' && (
             <>
+              <DateTimeField
+                label="تاريخ ووقت بداية الحكاية"
+                value={data.couple.storyStartDate}
+                onChange={(v) =>
+                  onChange({ ...data, couple: { ...data.couple, storyStartDate: v } })
+                }
+              />
               <TextField
                 label="عنوان العداد"
                 value={data.sections.counter.data.title}
@@ -620,10 +840,22 @@ export function SectionInlineEditor({
                 onChange={(v) => updateEnvelope({ title: v })}
               />
               <TextField
-                label="التحية"
-                value={data.sections.envelope.data.greeting}
-                onChange={(v) => updateEnvelope({ greeting: v })}
+                label="النص التوضيحي أسفل العنوان"
+                value={data.sections.envelope.data.subtitle}
+                onChange={(v) => updateEnvelope({ subtitle: v })}
               />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <TextField
+                  label="بادئة الختم (من)"
+                  value={data.sections.envelope.data.sealFromLabel}
+                  onChange={(v) => updateEnvelope({ sealFromLabel: v })}
+                />
+                <TextField
+                  label="التحية في أعلى الرسالة"
+                  value={data.sections.envelope.data.greeting}
+                  onChange={(v) => updateEnvelope({ greeting: v })}
+                />
+              </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-arabic-modern text-xs text-soft-cream/85">فقرات الرسالة</span>

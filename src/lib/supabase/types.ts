@@ -106,6 +106,10 @@ export interface Database {
         Args: { attempt: string };
         Returns: boolean;
       };
+      set_site_password: {
+        Args: { new_password: string };
+        Returns: undefined;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

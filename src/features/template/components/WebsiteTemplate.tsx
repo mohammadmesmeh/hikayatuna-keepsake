@@ -61,6 +61,7 @@ export function WebsiteTemplate({
   const [editMode, setEditMode] = useState(false);
   const [previewAsVisitor, setPreviewAsVisitor] = useState(false);
   const [editingTarget, setEditingTarget] = useState<EditableTarget | null>(null);
+  const [newVisitorPassword, setNewVisitorPassword] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{
     type: 'success' | 'error';
@@ -215,7 +216,7 @@ export function WebsiteTemplate({
       const response = await fetch('/api/admin/content', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: websiteData }),
+        body: JSON.stringify({ data: websiteData, newVisitorPassword }),
       });
       const result = (await response.json()) as {
         ok?: boolean;
@@ -232,6 +233,7 @@ export function WebsiteTemplate({
       if (result.websiteData) {
         setWebsiteData(result.websiteData);
       }
+      setNewVisitorPassword('');
       setSaveStatus({
         type: 'success',
         message: 'تم حفظ التغييرات في Supabase بنجاح.',
@@ -244,7 +246,7 @@ export function WebsiteTemplate({
     } finally {
       setIsSaving(false);
     }
-  }, [isSaving, websiteData]);
+  }, [isSaving, newVisitorPassword, websiteData]);
 
   const handleBackToTop = () => {
     if (lenisRef.current) {
@@ -370,6 +372,8 @@ export function WebsiteTemplate({
         <SectionInlineEditor
           target={editingTarget}
           data={websiteData}
+          newVisitorPassword={newVisitorPassword}
+          onNewVisitorPasswordChange={setNewVisitorPassword}
           onChange={setWebsiteData}
           onClose={() => setEditingTarget(null)}
         />
