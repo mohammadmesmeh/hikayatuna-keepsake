@@ -57,14 +57,18 @@ const ClickLoveBurst = dynamic(
 
 type VisitorStep = 'love-question' | 'password' | 'intro' | 'main';
 
-const E2EE_SESSION_STORAGE_KEY = 'hikayatuna_e2ee_session';
+const E2EE_SESSION_STORAGE_PREFIX = 'hikayatuna_e2ee_session';
 const E2EE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
-async function saveLocalDekSession(dek: CryptoKey) {
+function getSessionStorageKey(siteId: string): string {
+  return `${E2EE_SESSION_STORAGE_PREFIX}_${siteId}`;
+}
+
+async function saveLocalDekSession(siteId: string, dek: CryptoKey) {
   try {
     const dekJwk = await exportDekJwk(dek);
     window.localStorage.setItem(
-      E2EE_SESSION_STORAGE_KEY,
+      getSessionStorageKey(siteId),
       JSON.stringify({ dekJwk, expiresAt: Date.now() + E2EE_SESSION_TTL_MS }),
     );
   } catch {
@@ -72,9 +76,9 @@ async function saveLocalDekSession(dek: CryptoKey) {
   }
 }
 
-function clearLocalDekSession() {
+function clearLocalDekSession(siteId: string) {
   try {
-    window.localStorage.removeItem(E2EE_SESSION_STORAGE_KEY);
+    window.localStorage.removeItem(getSessionStorageKey(siteId));
   } catch {
     // Ignore
   }
@@ -196,6 +200,7 @@ async function hydrateE2EEPackage(
 }
 
 interface WebsiteTemplateProps {
+  siteId?: string;
   publicGateData: PublicGateData;
   initialWebsiteData: WebsiteTemplateData | null;
   initialAuthenticated: boolean;
@@ -204,6 +209,7 @@ interface WebsiteTemplateProps {
 }
 
 export function WebsiteTemplate({
+  siteId = 'hikayatuna-keepsake-v1',
   publicGateData,
   initialWebsiteData,
   initialAuthenticated,
@@ -249,23 +255,26 @@ export function WebsiteTemplate({
     let cancelled = false;
     (async () => {
       try {
-        const raw = window.localStorage.getItem(E2EE_SESSION_STORAGE_KEY);
+        const raw = window.localStorage.getItem(getSessionStorageKey(siteId));
         if (!raw) {
           if (!cancelled) setIsRestoringSession(false);
           return;
         }
         const parsed = JSON.parse(raw) as { dekJwk?: JsonWebKey; expiresAt?: number };
         if (!parsed.dekJwk || !parsed.expiresAt || Date.now() >= parsed.expiresAt) {
-          clearLocalDekSession();
+          clearLocalDekSession(siteId);
           if (!cancelled) setIsRestoringSession(false);
           return;
         }
 
         const dek = await importDekJwk(parsed.dekJwk);
-        const response = await fetch('/api/website-content', {
-          method: 'GET',
-          cache: 'no-store',
-        });
+        const response = await fetch(
+          `/api/website-content?siteId=${encodeURIComponent(siteId)}`,
+          {
+            method: 'GET',
+            cache: 'no-store',
+          },
+        );
         if (!response.ok) {
           if (!cancelled) setIsRestoringSession(false);
           return;
@@ -295,7 +304,7 @@ export function WebsiteTemplate({
         setIsOwner(Boolean(payload.isOwner));
         setStep('main');
       } catch {
-        clearLocalDekSession();
+        clearLocalDekSession(siteId);
       } finally {
         if (!cancelled) setIsRestoringSession(false);
       }
@@ -304,7 +313,7 @@ export function WebsiteTemplate({
     return () => {
       cancelled = true;
     };
-  }, [initialHasSession, initialWebsiteData, publicGateData.e2eeEnabled]);
+  }, [initialHasSession, initialWebsiteData, publicGateData.e2eeEnabled, siteId]);
 
   const audioConfig = websiteData?.sections.future.data.audio;
   const audioPlayer = useAudioPlayer({
@@ -367,54 +376,57 @@ export function WebsiteTemplate({
     };
   }, [isMainVisible]);
 
-  const handlePasswordUnlock = useCallback(async (wrappingKey: CryptoKey | null) => {
-    const response = await fetch('/api/website-content', {
-      method: 'GET',
-      cache: 'no-store',
-    });
+  const handlePasswordUnlock = useCallback(
+    async (wrappingKey: CryptoKey | null) => {
+      const response = await fetch(`/api/website-content?siteId=${encodeURIComponent(siteId)}`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
 
-    if (!response.ok) {
-      throw new Error('Failed to load protected keepsake content');
-    }
-
-    const payload = (await response.json()) as {
-      e2eeEnabled?: boolean;
-      e2eePackage?: E2EEEncryptedPackage;
-      websiteData?: WebsiteTemplateData;
-      isOwner?: boolean;
-    };
-
-    if (payload.e2eeEnabled && payload.e2eePackage) {
-      if (!wrappingKey) {
-        throw new Error('Missing decryption key');
+      if (!response.ok) {
+        throw new Error('Failed to load protected keepsake content');
       }
 
-      const pkg = payload.e2eePackage;
-      const dek = await unwrapDek(pkg.wrappedDek, wrappingKey);
-      dekRef.current = dek;
-      await saveLocalDekSession(dek);
+      const payload = (await response.json()) as {
+        e2eeEnabled?: boolean;
+        e2eePackage?: E2EEEncryptedPackage;
+        websiteData?: WebsiteTemplateData;
+        isOwner?: boolean;
+      };
 
-      const hydrated = await hydrateE2EEPackage(pkg, dek);
+      if (payload.e2eeEnabled && payload.e2eePackage) {
+        if (!wrappingKey) {
+          throw new Error('Missing decryption key');
+        }
 
-      setE2eeEnabled(true);
-      setKdfSalt(pkg.kdfSalt);
-      if (payload.isOwner) {
-        setWrappedDekOwner(pkg.wrappedDek);
+        const pkg = payload.e2eePackage;
+        const dek = await unwrapDek(pkg.wrappedDek, wrappingKey);
+        dekRef.current = dek;
+        await saveLocalDekSession(siteId, dek);
+
+        const hydrated = await hydrateE2EEPackage(pkg, dek);
+
+        setE2eeEnabled(true);
+        setKdfSalt(pkg.kdfSalt);
+        if (payload.isOwner) {
+          setWrappedDekOwner(pkg.wrappedDek);
+        }
+        setWebsiteData(hydrated);
+        setIsOwner(Boolean(payload.isOwner));
+        setStep('intro');
+        return;
       }
-      setWebsiteData(hydrated);
+
+      if (!payload.websiteData) {
+        throw new Error('Missing protected keepsake payload');
+      }
+
+      setWebsiteData(payload.websiteData);
       setIsOwner(Boolean(payload.isOwner));
       setStep('intro');
-      return;
-    }
-
-    if (!payload.websiteData) {
-      throw new Error('Missing protected keepsake payload');
-    }
-
-    setWebsiteData(payload.websiteData);
-    setIsOwner(Boolean(payload.isOwner));
-    setStep('intro');
-  }, []);
+    },
+    [siteId],
+  );
 
   const handleLogout = useCallback(
     async (nextStep: VisitorStep = 'password') => {
@@ -425,7 +437,7 @@ export function WebsiteTemplate({
         await fetch('/api/logout', { method: 'POST' });
       } finally {
         dekRef.current = null;
-        clearLocalDekSession();
+        clearLocalDekSession(siteId);
         setWebsiteData(null);
         setIsOwner(false);
         setEditMode(false);
@@ -437,7 +449,7 @@ export function WebsiteTemplate({
         setIsLoggingOut(false);
       }
     },
-    [audioPlayer, isLoggingOut],
+    [audioPlayer, isLoggingOut, siteId],
   );
 
   const handleBackToTop = useCallback(() => {
@@ -510,9 +522,9 @@ export function WebsiteTemplate({
           dekRef.current,
           sanitizeTemplateDataForEncryption(websiteData),
         );
-        bodyPayload = { encryptedPayload };
+        bodyPayload = { siteId, encryptedPayload };
       } else {
-        bodyPayload = { data: websiteData, newVisitorPassword };
+        bodyPayload = { siteId, data: websiteData, newVisitorPassword };
       }
 
       const response = await fetch('/api/admin/content', {
@@ -551,7 +563,7 @@ export function WebsiteTemplate({
     } finally {
       setIsSaving(false);
     }
-  }, [e2eeEnabled, isSaving, newVisitorPassword, websiteData]);
+  }, [e2eeEnabled, isSaving, newVisitorPassword, siteId, websiteData]);
 
   return (
     <div className="relative min-h-screen w-full bg-espresso-brown text-antique-cream overflow-x-clip">
@@ -603,6 +615,7 @@ export function WebsiteTemplate({
         {!isRestoringSession && step === 'password' && (
           <PasswordGate
             key="step-password"
+            siteId={siteId}
             couple={publicGateData.coupleNames}
             data={publicGateData.passwordGate}
             e2eeEnabled={e2eeEnabled}
@@ -668,6 +681,7 @@ export function WebsiteTemplate({
 
       {isMainVisible && isOwner && editingTarget && websiteData && (
         <SectionInlineEditor
+          siteId={siteId}
           target={editingTarget}
           data={websiteData}
           dek={dekRef.current}
@@ -680,6 +694,7 @@ export function WebsiteTemplate({
 
       {isMainVisible && isOwner && securityModalOpen && websiteData && (
         <OwnerSecurityModal
+          siteId={siteId}
           e2eeEnabled={e2eeEnabled}
           ownerPasswordConfigured={ownerPasswordConfigured}
           existingSalt={kdfSalt}
@@ -689,7 +704,7 @@ export function WebsiteTemplate({
           websiteData={websiteData}
           onSuccess={(res) => {
             dekRef.current = res.dek;
-            void saveLocalDekSession(res.dek);
+            void saveLocalDekSession(siteId, res.dek);
             setKdfSalt(res.kdfSalt);
             setWrappedDekOwner(res.wrappedDekOwner);
             setWrappedDekVisitor(res.wrappedDekVisitor);

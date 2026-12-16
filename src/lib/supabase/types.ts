@@ -118,19 +118,19 @@ export interface Database {
     };
     Functions: {
       verify_site_password: {
-        Args: { attempt: string };
+        Args: { attempt: string; target_site_id?: string };
         Returns: boolean;
       };
       verify_owner_password: {
-        Args: { attempt: string };
+        Args: { attempt: string; target_site_id?: string };
         Returns: boolean;
       };
       set_site_password: {
-        Args: { new_password: string };
+        Args: { new_password: string; target_site_id?: string };
         Returns: undefined;
       };
       set_owner_password: {
-        Args: { new_password: string };
+        Args: { new_password: string; target_site_id?: string };
         Returns: undefined;
       };
     };

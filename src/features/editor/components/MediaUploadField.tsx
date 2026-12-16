@@ -62,6 +62,7 @@ export interface UploadedMediaResult {
 }
 
 interface MediaUploadFieldProps {
+  siteId?: string;
   bucket: 'memories' | 'audio';
   label: string;
   currentUrl?: string;
@@ -72,6 +73,7 @@ interface MediaUploadFieldProps {
 }
 
 export function MediaUploadField({
+  siteId,
   bucket,
   label,
   currentUrl,
@@ -129,6 +131,9 @@ export function MediaUploadField({
     const payloadFile = dek ? await encryptBinaryFile(dek, processedFile) : processedFile;
 
     const formData = new FormData();
+    if (siteId) {
+      formData.append('siteId', siteId);
+    }
     formData.append('bucket', bucket);
     formData.append('file', payloadFile);
     if (currentPath) {
@@ -194,7 +199,7 @@ export function MediaUploadField({
         await fetch('/api/admin/delete-media', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bucket, path: currentPath }),
+          body: JSON.stringify({ siteId, bucket, path: currentPath }),
         });
       } catch {
         // Ignore cleanup failure; still clear reference in draft
