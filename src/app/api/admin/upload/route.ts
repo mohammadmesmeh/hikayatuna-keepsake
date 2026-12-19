@@ -12,9 +12,15 @@ const MEMORY_MIME_TYPES = new Set([
 ]);
 const AUDIO_MIME_TYPES = new Set([
   'audio/mpeg',
+  'audio/mp3',
   'audio/mp4',
+  'audio/x-m4a',
+  'audio/m4a',
+  'audio/aac',
   'audio/ogg',
   'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
   'audio/webm',
   'application/octet-stream',
 ]);

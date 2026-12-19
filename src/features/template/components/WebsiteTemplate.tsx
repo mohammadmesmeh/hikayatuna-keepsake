@@ -581,9 +581,10 @@ export function WebsiteTemplate({
       {/* Single shared <audio> element for personal voice message (loaded only after auth) */}
       {audioPlayer.hasAudio && (
         <audio
+          key={audioPlayer.audioUrl}
           ref={audioPlayer.audioElRef}
           src={audioPlayer.audioUrl}
-          preload="metadata"
+          preload="auto"
           onLoadStart={audioPlayer.onLoadStart}
           onLoadedMetadata={audioPlayer.onLoadedMetadata}
           onCanPlay={audioPlayer.onCanPlay}
