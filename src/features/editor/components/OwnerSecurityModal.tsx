@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Loader2, ShieldCheck, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ShieldCheck, X } from 'lucide-react';
 import {
   deriveKeysFromPassword,
   encryptJsonPayload,
@@ -10,6 +10,44 @@ import {
   wrapDek,
 } from '@/lib/crypto/e2ee';
 import type { WebsiteMedia, WebsiteTemplateData } from '@/features/template/types/template.types';
+
+function PasswordField({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative">
+      <input
+        dir="ltr"
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown py-2 pl-3 pr-10 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((prev) => !prev)}
+        aria-label={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+        aria-pressed={visible}
+        className="absolute inset-y-0 right-2.5 flex items-center text-aged-gold/75 hover:text-aged-gold cursor-pointer"
+      >
+        {visible ? (
+          <EyeOff className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  );
+}
 
 function stripMediaUrls(media: WebsiteMedia): WebsiteMedia {
   return {
@@ -267,25 +305,19 @@ export function OwnerSecurityModal({
             <span className="block font-arabic-modern text-xs font-semibold text-aged-gold">
               1. كلمة مرور التحرير الخاصة بك (المالك)
             </span>
-            <input
-              dir="ltr"
-              type="password"
+            <PasswordField
               value={ownerPassword}
-              onChange={(e) => setOwnerPassword(e.target.value)}
+              onChange={setOwnerPassword}
               placeholder={
                 isInitialSetup
                   ? 'كلمة مرور التحرير الجديدة (6 أحرف+)'
                   : 'اتركه فارغاً للإبقاء على الحالية'
               }
-              className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
             />
-            <input
-              dir="ltr"
-              type="password"
+            <PasswordField
               value={ownerConfirm}
-              onChange={(e) => setOwnerConfirm(e.target.value)}
+              onChange={setOwnerConfirm}
               placeholder="تأكيد كلمة مرور التحرير"
-              className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
             />
           </div>
 
@@ -293,25 +325,19 @@ export function OwnerSecurityModal({
             <span className="block font-arabic-modern text-xs font-semibold text-aged-gold">
               2. كلمة مرور الزوار (للمهدى إليه — عرض فقط بدون تعديل)
             </span>
-            <input
-              dir="ltr"
-              type="password"
+            <PasswordField
               value={visitorPassword}
-              onChange={(e) => setVisitorPassword(e.target.value)}
+              onChange={setVisitorPassword}
               placeholder={
                 isInitialSetup
                   ? 'كلمة مرور الزوار (4 أحرف+)'
                   : 'اتركه فارغاً للإبقاء على الحالية'
               }
-              className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
             />
-            <input
-              dir="ltr"
-              type="password"
+            <PasswordField
               value={visitorConfirm}
-              onChange={(e) => setVisitorConfirm(e.target.value)}
+              onChange={setVisitorConfirm}
               placeholder="تأكيد كلمة مرور الزوار"
-              className="w-full rounded-xl border border-aged-gold/30 bg-espresso-brown px-3 py-2 font-arabic-modern text-sm text-cream-text focus:border-aged-gold focus:outline-none"
             />
           </div>
 
