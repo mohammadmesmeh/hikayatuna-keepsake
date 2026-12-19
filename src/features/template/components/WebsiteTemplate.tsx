@@ -246,6 +246,7 @@ export function WebsiteTemplate({
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const dekRef = useRef<CryptoKey | null>(null);
+  const pendingAutoPlayRef = useRef(false);
 
   useEffect(() => {
     if (!initialHasSession || !publicGateData.e2eeEnabled || initialWebsiteData) {
@@ -321,6 +322,17 @@ export function WebsiteTemplate({
     enabled: audioConfig?.enabled ?? false,
     defaultDurationSeconds: audioConfig?.durationSeconds ?? 0,
   });
+
+  useEffect(() => {
+    if (
+      pendingAutoPlayRef.current &&
+      audioPlayer.hasAudio &&
+      (step === 'intro' || step === 'main')
+    ) {
+      pendingAutoPlayRef.current = false;
+      audioPlayer.startFromInteraction();
+    }
+  }, [audioPlayer, step]);
 
   const isMainVisible = step === 'main' && websiteData !== null;
 
@@ -411,6 +423,7 @@ export function WebsiteTemplate({
         if (payload.isOwner) {
           setWrappedDekOwner(pkg.wrappedDek);
         }
+        pendingAutoPlayRef.current = true;
         setWebsiteData(hydrated);
         setIsOwner(Boolean(payload.isOwner));
         setStep('intro');
@@ -421,6 +434,7 @@ export function WebsiteTemplate({
         throw new Error('Missing protected keepsake payload');
       }
 
+      pendingAutoPlayRef.current = true;
       setWebsiteData(payload.websiteData);
       setIsOwner(Boolean(payload.isOwner));
       setStep('intro');
@@ -441,6 +455,7 @@ export function WebsiteTemplate({
         });
       } finally {
         dekRef.current = null;
+        pendingAutoPlayRef.current = false;
         clearLocalDekSession(siteId);
         setWebsiteData(null);
         setIsOwner(false);
