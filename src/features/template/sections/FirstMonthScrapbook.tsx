@@ -146,7 +146,7 @@ export function FirstMonthScrapbook({ id, couple, data }: FirstMonthScrapbookPro
 
           <p
             ref={noteRef}
-            className="mt-6 max-w-xs sm:max-w-sm self-end text-right font-handwritten text-xl sm:text-2xl text-espresso-brown/90 leading-relaxed text-pretty"
+            className="mt-6 max-w-xs sm:max-w-sm self-center text-center font-handwritten text-xl sm:text-2xl text-espresso-brown/90 leading-relaxed text-pretty"
           >
             {data.note}
           </p>
