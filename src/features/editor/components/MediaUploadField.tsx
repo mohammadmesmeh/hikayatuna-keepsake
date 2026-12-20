@@ -7,11 +7,32 @@ import { encryptBinaryFile } from '@/lib/crypto/e2ee';
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_AUDIO_TYPES = new Set([
   'audio/mpeg',
+  'audio/mp3',
   'audio/mp4',
+  'audio/x-m4a',
+  'audio/m4a',
+  'audio/aac',
   'audio/ogg',
   'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
   'audio/webm',
 ]);
+
+function normalizeAudioMimeType(mime: string): string {
+  switch (mime.toLowerCase()) {
+    case 'audio/mp3':
+      return 'audio/mpeg';
+    case 'audio/x-m4a':
+    case 'audio/m4a':
+      return 'audio/mp4';
+    case 'audio/x-wav':
+    case 'audio/wave':
+      return 'audio/wav';
+    default:
+      return mime;
+  }
+}
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
@@ -128,7 +149,13 @@ export function MediaUploadField({
     setProgress(0);
 
     const processedFile = bucket === 'memories' ? await compressImageToWebP(file) : file;
-    const payloadFile = dek ? await encryptBinaryFile(dek, processedFile) : processedFile;
+    const canonicalMimeType =
+      bucket === 'audio' ? normalizeAudioMimeType(processedFile.type) : processedFile.type;
+    const fileToEncrypt =
+      bucket === 'audio' && canonicalMimeType !== processedFile.type
+        ? new File([processedFile], processedFile.name, { type: canonicalMimeType })
+        : processedFile;
+    const payloadFile = dek ? await encryptBinaryFile(dek, fileToEncrypt) : fileToEncrypt;
 
     const formData = new FormData();
     if (siteId) {
@@ -166,7 +193,7 @@ export function MediaUploadField({
           onUploaded({
             path: res.path,
             signedUrl: displayUrl,
-            mimeType: processedFile.type,
+            mimeType: canonicalMimeType,
             fileSizeBytes: processedFile.size,
           });
         } else {
@@ -247,7 +274,11 @@ export function MediaUploadField({
         id={inputId}
         ref={inputRef}
         type="file"
-        accept={bucket === 'memories' ? 'image/jpeg,image/png,image/webp' : 'audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm'}
+        accept={
+          bucket === 'memories'
+            ? 'image/jpeg,image/png,image/webp'
+            : 'audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/x-wav,audio/webm,.mp3,.m4a,.wav,.ogg,.webm,.aac'
+        }
         onChange={handleFileSelect}
         className="sr-only"
       />

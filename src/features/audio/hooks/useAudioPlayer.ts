@@ -43,13 +43,18 @@ export function useAudioPlayer({
       setDuration(defaultDurationSeconds);
       return;
     }
+    startedOnceRef.current = false;
     setStatus('idle');
     setErrorMessage(null);
+    const el = audioElRef.current;
+    if (el) {
+      el.load();
+    }
   }, [hasAudio, audioUrl, defaultDurationSeconds]);
 
   useEffect(() => {
-    const el = audioElRef.current;
     return () => {
+      const el = audioElRef.current;
       if (el) {
         el.pause();
         el.currentTime = 0;
@@ -85,7 +90,7 @@ export function useAudioPlayer({
 
   const togglePlay = useCallback(() => {
     if (!hasAudio) return;
-    if (status === 'playing' || status === 'loading') {
+    if (status === 'playing') {
       pauseAudio();
     } else {
       playAudio();
@@ -108,9 +113,8 @@ export function useAudioPlayer({
   }, [hasAudio]);
 
   const onLoadStart = useCallback(() => {
-    if (status === 'playing') return;
-    setStatus('loading');
-  }, [status]);
+    // Do not force 'loading' on passive metadata load; playAudio() owns active loading state.
+  }, []);
 
   const onLoadedMetadata = useCallback((event: SyntheticEvent<HTMLAudioElement>) => {
     const loaded = event.currentTarget.duration;
