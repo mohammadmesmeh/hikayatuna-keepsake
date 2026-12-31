@@ -19,7 +19,7 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   tornNote: 'الورقة الممزقة',
   envelope: 'الرسالة والمغلف',
   photoStrip: 'شريط الصور',
-  future: 'الرسالة الصوتية والختام',
+  future: 'الختام',
 };
 
 interface SectionInlineEditorProps {
@@ -988,47 +988,6 @@ export function SectionInlineEditor({
                 multiline
                 value={data.sections.future.data.message}
                 onChange={(v) => updateFuture({ message: v })}
-              />
-              <TextField
-                label="عنوان الرسالة الصوتية"
-                value={data.sections.future.data.audio.title}
-                onChange={(v) =>
-                  updateFuture({
-                    audio: { ...data.sections.future.data.audio, title: v },
-                  })
-                }
-              />
-              <MediaUploadField
-                siteId={siteId}
-                dek={dek}
-                bucket="audio"
-                label="الرسالة الصوتية الشخصية"
-                currentUrl={data.sections.future.data.audio.url}
-                currentPath={data.sections.future.data.audio.storagePath}
-                onUploaded={(res) =>
-                  updateFuture({
-                    audio: {
-                      ...data.sections.future.data.audio,
-                      url: res.signedUrl,
-                      storagePath: res.path,
-                      mimeType: res.mimeType,
-                      fileSizeBytes: res.fileSizeBytes,
-                      enabled: true,
-                    },
-                  })
-                }
-                onRemoved={() =>
-                  updateFuture({
-                    audio: {
-                      ...data.sections.future.data.audio,
-                      url: '',
-                      storagePath: undefined,
-                      mimeType: undefined,
-                      fileSizeBytes: undefined,
-                      enabled: false,
-                    },
-                  })
-                }
               />
             </>
           )}

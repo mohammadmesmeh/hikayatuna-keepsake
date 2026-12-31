@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const bucket = body.bucket;
     const path = typeof body.path === 'string' ? body.path.trim() : '';
 
-    if (bucket !== 'memories' && bucket !== 'audio') {
+    if (bucket !== 'memories') {
       return NextResponse.json({ error: 'Invalid bucket' }, { status: 400 });
     }
 

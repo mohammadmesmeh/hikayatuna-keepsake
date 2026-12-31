@@ -82,8 +82,8 @@ export async function POST(request: Request) {
     const file = formData.get('file');
     const oldPath = formData.get('oldPath');
 
-    if (bucket !== 'memories' && bucket !== 'audio') {
-      return NextResponse.json({ error: 'Invalid storage bucket.' }, { status: 400 });
+    if (bucket !== 'memories') {
+      return NextResponse.json({ error: 'Only image uploads are enabled.' }, { status: 400 });
     }
 
     if (!(file instanceof File)) {

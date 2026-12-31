@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import { Loader2, LogOut, Mic, Pause, Play } from 'lucide-react';
-import { useAudioPlayer } from '@/features/audio/hooks/useAudioPlayer';
+import { Loader2, LogOut } from 'lucide-react';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '@/lib/motion';
 import { LoveGate } from '../sections/LoveGate';
 import { PasswordGate } from '../sections/PasswordGate';
@@ -246,7 +245,6 @@ export function WebsiteTemplate({
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const dekRef = useRef<CryptoKey | null>(null);
-  const pendingAutoPlayRef = useRef(false);
 
   useEffect(() => {
     if (!initialHasSession || !publicGateData.e2eeEnabled || initialWebsiteData) {
@@ -315,24 +313,6 @@ export function WebsiteTemplate({
       cancelled = true;
     };
   }, [initialHasSession, initialWebsiteData, publicGateData.e2eeEnabled, siteId]);
-
-  const audioConfig = websiteData?.sections.future.data.audio;
-  const audioPlayer = useAudioPlayer({
-    audioUrl: audioConfig?.url ?? '',
-    enabled: audioConfig?.enabled ?? false,
-    defaultDurationSeconds: audioConfig?.durationSeconds ?? 0,
-  });
-
-  useEffect(() => {
-    if (
-      pendingAutoPlayRef.current &&
-      audioPlayer.hasAudio &&
-      (step === 'intro' || step === 'main')
-    ) {
-      pendingAutoPlayRef.current = false;
-      audioPlayer.startFromInteraction();
-    }
-  }, [audioPlayer, step]);
 
   const isMainVisible = step === 'main' && websiteData !== null;
 
@@ -423,7 +403,6 @@ export function WebsiteTemplate({
         if (payload.isOwner) {
           setWrappedDekOwner(pkg.wrappedDek);
         }
-        pendingAutoPlayRef.current = true;
         setWebsiteData(hydrated);
         setIsOwner(Boolean(payload.isOwner));
         setStep('intro');
@@ -434,7 +413,6 @@ export function WebsiteTemplate({
         throw new Error('Missing protected keepsake payload');
       }
 
-      pendingAutoPlayRef.current = true;
       setWebsiteData(payload.websiteData);
       setIsOwner(Boolean(payload.isOwner));
       setStep('intro');
@@ -447,7 +425,6 @@ export function WebsiteTemplate({
       if (isLoggingOut) return;
       setIsLoggingOut(true);
       try {
-        audioPlayer.stop();
         await fetch('/api/logout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -455,7 +432,6 @@ export function WebsiteTemplate({
         });
       } finally {
         dekRef.current = null;
-        pendingAutoPlayRef.current = false;
         clearLocalDekSession(siteId);
         setWebsiteData(null);
         setIsOwner(false);
@@ -468,7 +444,7 @@ export function WebsiteTemplate({
         setIsLoggingOut(false);
       }
     },
-    [audioPlayer, isLoggingOut, siteId],
+    [isLoggingOut, siteId],
   );
 
   const handleBackToTop = useCallback(() => {
@@ -593,22 +569,6 @@ export function WebsiteTemplate({
         className="fixed top-0 inset-x-0 h-[2px] bg-gradient-to-l from-aged-gold via-gold-shimmer to-muted-burgundy z-50 pointer-events-none"
       />
 
-      {/* Single shared <audio> element for personal voice message (loaded only after auth) */}
-      {audioPlayer.hasAudio && (
-        <audio
-          key={audioPlayer.audioUrl}
-          ref={audioPlayer.audioElRef}
-          src={audioPlayer.audioUrl}
-          preload="auto"
-          onLoadStart={audioPlayer.onLoadStart}
-          onLoadedMetadata={audioPlayer.onLoadedMetadata}
-          onCanPlay={audioPlayer.onCanPlay}
-          onTimeUpdate={audioPlayer.onTimeUpdate}
-          onEnded={audioPlayer.onEnded}
-          onError={audioPlayer.onError}
-        />
-      )}
-
       <GoldenDustCanvas />
       <div aria-hidden="true" className="art-grain fixed inset-0 pointer-events-none z-[2]" />
       <ClickLoveBurst />
@@ -650,7 +610,6 @@ export function WebsiteTemplate({
             couple={websiteData.couple}
             data={websiteData.romanticIntro}
             onContinue={() => {
-              audioPlayer.startFromInteraction();
               setStep('main');
               window.setTimeout(() => ScrollTrigger.refresh(), 120);
             }}
@@ -658,27 +617,9 @@ export function WebsiteTemplate({
         )}
       </AnimatePresence>
 
-      {/* Subtle bottom-left floating controls (voice-note + logout) */}
+      {/* Subtle bottom-left logout control */}
       {isMainVisible && (
         <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2">
-          {audioPlayer.hasAudio && (
-            <button
-              type="button"
-              onClick={audioPlayer.togglePlay}
-              aria-label={audioPlayer.playing ? 'إيقاف الرسالة الصوتية' : 'تشغيل الرسالة الصوتية'}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-aged-gold/45 bg-espresso-brown/85 backdrop-blur-md text-antique-cream shadow-lg cursor-pointer hover:border-aged-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aged-gold"
-            >
-              {audioPlayer.loading ? (
-                <Loader2 className="w-4 h-4 text-aged-gold animate-spin" aria-hidden="true" />
-              ) : audioPlayer.playing ? (
-                <Pause className="w-4 h-4 text-aged-gold" aria-hidden="true" />
-              ) : (
-                <Play className="w-4 h-4 text-aged-gold" aria-hidden="true" />
-              )}
-              <Mic className="w-3.5 h-3.5 text-aged-gold/80" aria-hidden="true" />
-            </button>
-          )}
-
           <button
             type="button"
             disabled={isLoggingOut}
@@ -833,7 +774,6 @@ export function WebsiteTemplate({
                       id={websiteData.sections.future.id}
                       couple={websiteData.couple}
                       data={websiteData.sections.future.data}
-                      audioPlayer={audioPlayer}
                       onBackToTop={handleBackToTop}
                     />
                   );
